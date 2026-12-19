@@ -200,6 +200,10 @@ def aim_issue(notion, github, id_lavoro: str, repo: str, onda: int, titolo: str,
 
     passi = Passi(a_vuoto)
     esistenti = [i for i in github.issue_del_lavoro(repo, id_lavoro) if i["onda"] == onda]
+    if not esistenti:
+        # L'elenco di GitHub puo' non mostrare ancora una issue appena aperta (provato sul servizio vero il
+        # 19 dicembre 2026: un rilancio dopo un secondo apriva un doppione). La riga del lavoro la conosce gia'.
+        esistenti = _legate_alla_riga(github, repo, id_lavoro, onda, lavoro.issue)
     if esistenti:
         issue = esistenti[0]
         passi.gia(f"issue dell'onda {onda} in {repo}: {issue['url']}")
@@ -219,6 +223,24 @@ def aim_issue(notion, github, id_lavoro: str, repo: str, onda: int, titolo: str,
     else:
         passi.gia("issue legata alla riga del lavoro")
     return _esito(f"aim issue {id_lavoro} onda {onda}", passi, issue=issue)
+
+
+def _legate_alla_riga(github, repo: str, id_lavoro: str, onda: int, campo_issue: str) -> list[dict]:
+    """Le issue di questa onda scritte nel campo Issue della riga, lette una per una da GitHub."""
+    trovate = []
+    for riga in campo_issue.splitlines():
+        m = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/issues/(\d+)", riga.strip(), re.IGNORECASE)
+        if not m:
+            continue
+        try:
+            i = github.issue(repo, int(m.group(1)))
+        except ErroreFlow as e:
+            if e.codice != PRECONDIZIONE:
+                raise
+            continue
+        if i["legame"] == (id_lavoro, onda):
+            trovate.append({"numero": i["numero"], "url": i["url"], "titolo": i["titolo"], "stato": i["stato"], "onda": onda})
+    return trovate
 
 
 # --- stato e tabella -----------------------------------------------------

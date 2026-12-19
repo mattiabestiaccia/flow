@@ -111,7 +111,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 - **[P]** Un passaggio di fase è **un comando solo**. L'agente non compone mai da sé più scritture.
 - **[P]** Un comando non può essere atomico fra Notion, GitHub e disco. Lo rendiamo **riprendibile**:
   1. prima controlla tutte le precondizioni, in sola lettura; se una manca non scrive nulla;
-  2. poi scrive in un ordine fisso, e ogni scrittura prima cerca se è già fatta (issue per riga nascosta, ramo per nome, pagina per titolo);
+  2. poi scrive in un ordine fisso, e ogni scrittura prima cerca se è già fatta (issue per riga nascosta, oppure, se l'elenco di GitHub non la mostra ancora, per gli indirizzi nel campo Issue della riga; ramo per nome; pagina per titolo);
   3. l'ultima scrittura è sempre il campo «Fase» della riga di Notion;
   4. se il comando muore a metà, rilanciarlo uguale lo completa; `doctor` vede il passaggio a metà perché «Fase» è rimasta indietro rispetto ai fatti.
 - **[P]** Nessuno stato locale: ciò che serve per riprendere si rilegge da Notion, GitHub e git.
@@ -171,6 +171,7 @@ Lavori (pagina madre, condivisa con il collegamento)
 - **[P]** Issue e PR sono testo e non relazioni: la fonte resta GitHub, in Notion c'è solo il rimando.
 - **[P]** Versione dell'API: `2026-03-11`, con Markdown `v2`. Chiamate usate: crea pagina, aggiorna proprietà, interroga la sorgente dati, leggi e scrivi Markdown.
 - Documentato (Context7 `/websites/developers_notion_guides`, 19 dicembre 2026): una pagina si crea con il suo Markdown in una chiamata (`POST /v1/pages`, campo `markdown`) e si sostituisce per intero con `PATCH /v1/pages/{id}/markdown`, tipo `replace_content`.
+- Provato sul servizio vero (19 dicembre 2026): alla creazione Notion toglie dal testo il primo titolo «# …», alla sostituzione no. Per questo `scrivi_documento`, se il testo comincia con un titolo, dopo la creazione lo riscrive per intero con una sostituzione.
 - **Da provare con il token vero:** tutte le chiamate, e in particolare la creazione della tabella (`POST /v1/databases` con `initial_data_source`), di cui non ho letto la pagina di riferimento. Fino ad allora le prove usano un Notion finto in memoria.
 - **[P]** L'id della tabella non si scrive a mano: la CLI la trova sotto la pagina madre a ogni comando. `notion.tabella` in configurazione serve solo a risparmiare due chiamate.
 

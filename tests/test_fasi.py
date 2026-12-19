@@ -187,6 +187,33 @@ class Aim(Base):
         self.assertEqual(self.finto.campo("pannello", "Issue").splitlines(), [f"https://github.com/{REPO}/issues/{n}" for n in (1, 2)])
         self.assertEqual(self.finto.campo("pannello", "Repository"), REPO)
 
+    def test_issue_rilanciata_non_apre_doppioni_se_l_elenco_di_github_e_in_ritardo(self):
+        self.fino_ad_aim()
+        intento = self.file("i.md", "## Richiesta\n\nUna cosa.\n")
+        argv = ["aim", "issue", "pannello", "--repo", REPO, "--titolo", "Onda", "--intento", intento]
+        self.ok(*argv, "--onda", "1")
+        self.gh.elenco_in_ritardo = True
+        self.assertIn("nulla e' cambiato", self.ok(*argv, "--onda", "1"))
+        self.assertEqual(len(self.gh.issue[REPO]), 1)
+        self.ok(*argv, "--onda", "2")
+        self.assertEqual(len(self.gh.issue[REPO]), 2)
+
+    def test_issue_cancellata_ma_ancora_nel_campo_non_blocca(self):
+        self.fino_ad_aim()
+        intento = self.file("i.md", "## Richiesta\n\nUna cosa.\n")
+        argv = ["aim", "issue", "pannello", "--repo", REPO, "--titolo", "Onda", "--intento", intento]
+        self.ok(*argv, "--onda", "1")
+        self.gh.issue[REPO].clear()
+        self.ok(*argv, "--onda", "2")
+        self.assertEqual([i["number"] for i in self.gh.issue[REPO]], [2])
+        self.assertEqual(self.finto.campo("pannello", "Issue").splitlines(), [f"https://github.com/{REPO}/issues/{n}" for n in (1, 2)])
+
+    def test_un_documento_nuovo_conserva_il_primo_titolo(self):
+        self.ok("vibe", "apri", "titolato", "--titolo", "Con titolo")
+        testo = "# Il titolo\n\nIl corpo.\n"
+        self.ok("vibe", "registra", "titolato", "--vibe", self.file("v.md", testo))
+        self.assertEqual(self.finto.documento("vibe.md"), testo)
+
     def test_issue_riprende_dopo_un_arresto_a_meta(self):
         """La issue e' stata aperta ma la riga non e' stata legata: rilanciare lega senza riaprire."""
         self.fino_ad_aim()

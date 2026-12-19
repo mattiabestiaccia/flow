@@ -107,7 +107,8 @@ class NotionFinto:
             assert dati["markdown_version"] == "v2"
             titolo = dati["properties"]["title"][0]["text"]["content"]
             self.figlie.setdefault(dati["parent"]["page_id"], []).append((pid, titolo))
-            self.markdown[pid] = dati["markdown"]
+            # come il servizio vero: alla creazione il primo titolo «# ...» esce dal testo
+            self.markdown[pid] = re.sub(r"\A\s*# [^\n]*\n*", "", dati["markdown"])
             return 200, {"object": "page", "id": pid}
         if m := re.fullmatch(r"/v1/pages/([^/]+)/markdown", percorso):
             pid = m.group(1)
@@ -147,11 +148,13 @@ class GhFinto:
 
     def __init__(self):
         self.issue = {}  # repo -> [dict]
+        self.ultimo_numero = {}  # repo -> int: come GitHub, un numero non torna dopo una cancellazione
         self.etichette = {}  # (repo, nome) -> colore
         self.utente = "mattiabestiaccia"  # chi risulta autore delle issue aperte da qui
         self.richieste = {}  # (repo, ramo) -> [dict come li da' gh pr list]
         self.comandi = []
         self.fallisci = False
+        self.elenco_in_ritardo = False  # come il servizio vero: l'elenco puo' non mostrare una issue appena aperta
 
     def _una(self, repo, numero):
         return next(i for i in self.issue[repo] if i["number"] == int(numero))
@@ -169,7 +172,7 @@ class GhFinto:
             return 0, "", ""
         if argomenti[:2] == ["issue", "list"]:
             assert opz["--label"] == "flow" and opz["--state"] in ("all", "open")
-            elenco = [i for i in self.issue.get(repo, []) if opz["--state"] == "all" or i["state"] == "OPEN"]
+            elenco = [] if self.elenco_in_ritardo else [i for i in self.issue.get(repo, []) if opz["--state"] == "all" or i["state"] == "OPEN"]
             return 0, json.dumps(elenco), ""
         if argomenti[:2] == ["issue", "view"]:
             trovate = [i for i in self.issue.get(repo, []) if i["number"] == int(argomenti[2])]
@@ -193,7 +196,7 @@ class GhFinto:
         if argomenti[:2] == ["issue", "create"]:
             assert opz["--body-file"] == "-" and (repo, "flow") in self.etichette
             elenco = self.issue.setdefault(repo, [])
-            n = len(elenco) + 1
+            n = self.ultimo_numero[repo] = self.ultimo_numero.get(repo, 0) + 1
             url = f"https://github.com/{repo}/issues/{n}"
             elenco.append({"number": n, "url": url, "title": opz["--title"], "state": "OPEN", "body": ingresso, "author": {"login": self.utente}})
             return 0, f"Creating issue in {repo}\n\n{url}\n", ""

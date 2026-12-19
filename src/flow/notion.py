@@ -250,9 +250,13 @@ class Notion:
         if figlia:
             self._chiama("PATCH", f"/v1/pages/{figlia}/markdown", {"markdown_version": "v2", "type": "replace_content", "replace_content": {"new_str": markdown}})
             return "sostituito"
-        self._chiama(
+        nuova = self._chiama(
             "POST",
             "/v1/pages",
             {"markdown_version": "v2", "parent": {"page_id": pagina}, "properties": {"title": [{"text": {"content": titolo}}]}, "markdown": markdown},
         )
+        if markdown.lstrip().startswith("# "):
+            # Alla creazione Notion toglie dal testo il primo titolo «# ...» (provato sul servizio vero il 19 dicembre 2026);
+            # alla sostituzione no: si riscrive il testo intero, cosi' il documento riletto e' uguale a quello dato.
+            self._chiama("PATCH", f"/v1/pages/{nuova['id']}/markdown", {"markdown_version": "v2", "type": "replace_content", "replace_content": {"new_str": markdown}})
         return "creato"
