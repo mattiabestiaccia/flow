@@ -125,9 +125,6 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
     esiti: list[Controllo] = []
     wt.git(clone, "fetch", "--prune", "origin", controlla=False)
 
-    def remota(ramo: str) -> str:
-        return wt.git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ramo}", controlla=False).stdout.strip()
-
     def unione(nome: str, rif: str, presa: dict, punte, resta: str) -> bool:
         """Lo stesso giudizio di `implement chiudi`, perche' il rimedio proposto funzioni."""
         _, prova, non_uniti = prova_unione(clone, github, repo, presa["ramo"], ramo_base, presa["base"], punte)
@@ -137,11 +134,15 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
             esiti.append(Controllo(nome, "a-meta", f"unito ma non pulito: {resta}", f"flow implement chiudi {rif}"))
         return prova
 
-    prese = {}  # numero -> (id del lavoro, presa attiva) delle issue aperte
-    rami = wt.git(clone, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads").stdout.split("\n")
+    def rami(dove: str) -> dict:
+        righe = wt.git(clone, "for-each-ref", "--format=%(refname) %(objectname)", dove).stdout.splitlines()
+        return {nome.removeprefix(dove): sha for nome, sha in (r.split(" ") for r in righe)}
+
+    locali, remoti = rami("refs/heads/"), rami("refs/remotes/origin/")
+    prese = {}  # numero -> (id del lavoro, presa attiva, ramo in questo clone o su origin) delle issue aperte
     con_ramo = set()
-    for riga in filter(None, rami):
-        ramo, punta = riga.split(" ")
+    for ramo in sorted(locali.keys() | remoti.keys()):
+        punta = locali.get(ramo, "")
         m = _RAMO_DI_ISSUE.match(ramo)
         if not m:
             continue
@@ -158,12 +159,12 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
         presa, attiva, _ = stato_presa(issue["commenti"], numero, autori)
         aperta = issue["stato"] == "open"
         if attiva and aperta:
-            prese[numero] = (issue["legame"][0], presa)
+            prese[numero] = (issue["legame"][0], presa, True)
         if not presa and aperta:
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", "presa interrotta: ramo senza commento di presa", f"flow implement prendi {rif} --sessione <sigla>"))
         elif not presa or presa["ramo"] != ramo:
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", f"nessuna presa della issue #{numero} nomina questo ramo", "manca la prova d'unione: decide Mattia"))
-        elif not unione(f"ramo {ramo}", rif, presa, (punta, remota(ramo)), "ramo ancora presente") and not aperta:
+        elif not unione(f"ramo {ramo}", rif, presa, (punta, remoti.get(ramo, "")), "ramo ancora presente") and not aperta:
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", f"la issue #{numero} e' chiusa ma il ramo non risulta unito", "manca la prova d'unione: decide Mattia"))
     for albero in wt.elenco(clone):
         if albero["potabile"]:
@@ -174,8 +175,8 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
             continue
         presa, attiva, _ = stato_presa(github.issue(repo, numero)["commenti"], numero, autori)
         if attiva:
-            prese[numero] = (issue["legame"][0], presa)
-        if presa and unione(f"issue #{numero}", f"{repo}#{numero}", presa, (remota(presa["ramo"]),), "issue ancora aperta"):
+            prese[numero] = (issue["legame"][0], presa, False)
+        if presa and unione(f"issue #{numero}", f"{repo}#{numero}", presa, ("",), "issue ancora aperta"):
             continue
         if attiva:
             esiti.append(
@@ -186,15 +187,13 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
             lavori = {l.id: l for l in notion.elenco()}
         except ErroreFlow:
             lavori = {}  # Notion irraggiungibile: lo dice gia' il controllo di Notion
-        for numero, (id_lavoro, presa) in sorted(prese.items()):
+        for numero, (id_lavoro, presa, qui) in sorted(prese.items()):
             lavoro = lavori.get(id_lavoro)
             if lavoro and lavoro.fase in FASI_PRIMA_DI_IMPLEMENT:
-                esiti.append(
-                    Controllo(
-                        f"lavoro {id_lavoro}", "a-meta", f"fase indietro: «{lavoro.fase or 'vuota'}», ma {repo}#{numero} e' presa dalla sessione {presa['sessione']}",
-                        f"flow implement prendi {repo}#{numero} --sessione {presa['sessione']}",
-                    )
-                )
+                rimedio = f"flow implement prendi {repo}#{numero} --sessione {presa['sessione']}"
+                if not qui:
+                    rimedio += f", sul computer che ha il ramo {presa['ramo']}: qui il ramo non c'e', ne' su origin"
+                esiti.append(Controllo(f"lavoro {id_lavoro}", "a-meta", f"fase indietro: «{lavoro.fase or 'vuota'}», ma {repo}#{numero} e' presa dalla sessione {presa['sessione']}", rimedio))
     if not esiti:
         esiti.append(Controllo(f"repository {repo}", "ok", "nessun ramo, worktree o issue rimasto a meta'"))
     return esiti

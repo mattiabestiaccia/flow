@@ -210,7 +210,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 | Lavoro fermo | Riga in `implement` o `no-mistake` non cambiata da più di sette giorni | solo segnalazione |
 | Intento locale | File di intento rimasto nella cartella temporanea | cancellarlo |
 
-- **[P]** In questa onda `doctor` fa «Fase indietro» (con Notion), «Unito non pulito» (anche senza ramo locale, dalla richiesta di unione unita), «Worktree abbandonato» per le cartelle sparite, «Ramo senza issue», «Lavoro fermo» e, di «Riga senza documenti», solo `aim.md`. «Issue orfana», «Intento locale» e il controllo di `vibe.md` arrivano in un'onda successiva.
+- **[P]** In questa onda `doctor` fa «Fase indietro» (con Notion), «Unito non pulito» (anche con il ramo rimasto solo su origin, o senza ramo, dalla richiesta di unione unita), «Worktree abbandonato» per le cartelle sparite, «Ramo senza issue», «Lavoro fermo» e, di «Riga senza documenti», solo `aim.md`. «Issue orfana», «Intento locale» e il controllo di `vibe.md` arrivano in un'onda successiva.
 - **[P]** `doctor` non ripara. Dice il comando esatto; chi ripara è il comando di fase, che è riprendibile.
 - **[P]** `doctor --breve` stampa una riga sola quando tutto è a posto: è la forma per un aggancio di avvio.
 
@@ -226,7 +226,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 
 - **[M]** Gestione unica e centralizzata sul computer, valida per ogni agente e app.
 - **[M]** `treehouse` è lo standard per Claude, Codex, Antigravity e Pi; ogni worktree nasce nel luogo centralizzato (19 dicembre 2026, sessione M212).
-- **[P]** Nel codice c'è un confine solo, `worktree.py`, con due gesti: `prendi` (`treehouse get --lease --base develop -b <ramo>`) e `rilascia` (`treehouse return <percorso>`). Nessuna scelta del gestore in configurazione.
+- **[P]** Nel codice c'è un confine solo, `worktree.py`, con tre gesti: `prendi` (`treehouse get --lease --base develop -b <ramo>`), `apri` (`treehouse get --lease --base develop`, poi `git switch <ramo>`, per un ramo che esiste già) e `rilascia` (`treehouse return <percorso>`). Nessuna scelta del gestore in configurazione.
 - **[P]** Dopo `return` il worktree resta nel pool in HEAD staccato: il ramo lo cancella `implement chiudi`.
 - Fatto osservato: `treehouse` lancia un controllo aggiornamenti a ogni comando, da un processo staccato.
 - **[P]** Dove `treehouse` non c'è (la CI) le prove usano un sostituto con `git worktree`; il giro con `treehouse` vero è provato dove è installato.

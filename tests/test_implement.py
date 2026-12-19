@@ -90,6 +90,18 @@ class ConRepository(unittest.TestCase):
         unione = git(w, "commit-tree", "HEAD^{tree}", "-p", "origin/develop", "-p", "HEAD", "-m", "unione")
         git(w, "push", "-q", "origin", f"{unione}:refs/heads/develop")
 
+    def unisci_altro_in_develop(self):
+        """In develop entra il lavoro di un'altra richiesta, con un'unione --no-ff (secondo genitore)."""
+        git(self.clone, "fetch", "-q", "origin")
+        vuoto = git(self.clone, "rev-parse", "origin/develop^{tree}")
+        altro = git(self.clone, "commit-tree", vuoto, "-p", "origin/develop", "-m", "lavoro di un'altra richiesta")
+        unione = git(self.clone, "commit-tree", vuoto, "-p", "origin/develop", "-p", altro, "-m", "unione dell'altra richiesta")
+        git(self.clone, "push", "-q", "origin", f"{unione}:refs/heads/develop")
+
+    def porta_avanti_su_develop(self, w):
+        git(w, "fetch", "-q", "origin")
+        git(w, "merge", "-q", "--ff-only", "origin/develop")
+
     def riga(self, id_lavoro="pannello"):
         return next(props for props in self.finto.righe.values() if "".join(x["plain_text"] for x in props["Id"]["rich_text"]) == id_lavoro)
 
@@ -364,6 +376,26 @@ class Chiudi(ConRepository):
         self.assertIn(self.ramo, self.rami())
         self.assertEqual(self.gh.issue[REPO][0]["state"], "OPEN")
 
+    def test_portato_avanti_su_un_develop_con_unioni_di_altri_non_vale_come_unito(self):
+        """Il commit dell'altra richiesta, arrivato col fast-forward, non e' lavoro del ramo."""
+        self.prendi()
+        w = self.worktree()
+        self.unisci_altro_in_develop()
+        self.porta_avanti_su_develop(w)
+        self.assertIn("manca la prova d'unione", self.chiudi(atteso=3))
+        self.assertIn(self.ramo, self.rami())
+        self.assertEqual(self.gh.issue[REPO][0]["state"], "OPEN")
+
+    def test_lavoro_proprio_unito_dopo_aver_preso_develop_vale_come_unito(self):
+        self.prendi()
+        w = self.worktree()
+        self.unisci_altro_in_develop()
+        self.porta_avanti_su_develop(w)
+        self.lavora_e_unisci()
+        self.chiudi()
+        self.assertNotIn(self.ramo, self.rami())
+        self.assertEqual(self.gh.issue[REPO][0]["state"], "CLOSED")
+
     def test_un_unione_in_fast_forward_non_vale_come_prova(self):
         self.prendi()
         w = self.worktree()
@@ -462,6 +494,15 @@ class Lascia(ConRepository):
         self.assertIn("su origin ha dei commit", self.lascia(atteso=3))
         self.assertNotEqual(git(self.clone, "ls-remote", "origin", f"refs/heads/{self.ramo}"), "")
 
+    def test_un_ramo_solo_portato_avanti_su_develop_si_puo_lasciare(self):
+        self.prendi()
+        w = self.worktree()
+        self.unisci_altro_in_develop()
+        self.porta_avanti_su_develop(w)
+        self.lascia()
+        self.assertFalse(w.exists())
+        self.assertNotIn(self.ramo, self.rami())
+
     def test_con_commit_sul_ramo_rifiuta(self):
         self.prendi()
         w = self.worktree()
@@ -546,11 +587,37 @@ class DoctorRepo(ConRepository):
         ]
         git(self.clone, "worktree", "remove", "--force", str(w))
         git(self.clone, "branch", "-D", self.ramo)
+        git(self.clone, "push", "-q", "origin", "--delete", self.ramo)
         trovati = self.a_meta(self.doctor())
         self.assertEqual([c["nome"] for c in trovati], ["issue #1"])
         self.assertIn(f"flow implement chiudi {RIF}", trovati[0]["rimedio"])
         self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
         self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_ramo_rimasto_solo_su_origin_dopo_un_chiudi_interrotto(self):
+        """chiudi ha chiuso la issue e cancellato il ramo locale, poi l'invio della cancellazione e' fallito."""
+        self.prendi()
+        self.lavora_e_unisci()
+        w = self.worktree()
+        git(self.clone, "worktree", "remove", str(w))
+        git(self.clone, "branch", "-D", self.ramo)
+        GitHub(self.gh).chiudi_issue(REPO, 1, f"Unito.\n\n<!-- flow chiusa ramo={self.ramo} -->")
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual([c["nome"] for c in trovati], [f"ramo {self.ramo}"])
+        self.assertIn(f"flow implement chiudi {RIF}", trovati[0]["rimedio"])
+        self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
+        self.assertEqual(git(self.clone, "ls-remote", "--heads", "origin", self.ramo), "")
+        self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_fase_indietro_con_il_ramo_su_un_altro_computer_non_propone_prendi_qui(self):
+        self.finto.rompi = lambda metodo, percorso: (500, {"message": "guasto"}) if metodo == "PATCH" else None
+        self.prendi(atteso=5)
+        self.finto.rompi = None
+        git(self.clone, "worktree", "remove", str(self.worktree()))
+        git(self.clone, "branch", "-D", self.ramo)
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual([c["nome"] for c in trovati], ["lavoro pannello"])
+        self.assertIn("sul computer che ha il ramo", trovati[0]["rimedio"])
 
     def test_trova_un_worktree_la_cui_cartella_e_sparita(self):
         self.prendi()

@@ -106,12 +106,26 @@ def _base(cartella, ramo_base: str) -> None:
 
 
 def _commit_propri(cartella, base: str, punta: str, ramo_base: str) -> bool:
-    """Vero se fra `base` e `punta` c'e' un commit che non sta sulla prima linea di origin/<ramo base>."""
+    """Vero se fra `base` e `punta` c'e' un commit che il ramo non ha preso da origin/<ramo base>.
+
+    Il ramo puo' essersi portato avanti sul ramo base: tutto cio' che sta sotto il commit piu'
+    recente della prima linea del ramo base contenuto nella punta, unioni di altri comprese,
+    non e' lavoro del ramo.
+    """
     if not base:
         return False
-    propri = wt.git(cartella, "rev-list", f"{base}..{punta}", controlla=False).stdout.split()
-    linea = set(wt.git(cartella, "rev-list", "--first-parent", f"{base}..origin/{ramo_base}", controlla=False).stdout.split())
-    return any(c not in linea for c in propri)
+    dopo_base = wt.git(cartella, "rev-list", f"{base}..{punta}", controlla=False).stdout.split()
+    presi = set(dopo_base)
+    linea = wt.git(cartella, "rev-list", "--first-parent", f"{base}..origin/{ramo_base}", controlla=False).stdout.split()
+    ultimo_preso = next((c for c in linea if c in presi), None)
+    if ultimo_preso is None:
+        return bool(dopo_base)
+    return bool(wt.git(cartella, "rev-list", "--max-count=1", f"{base}..{punta}", f"^{ultimo_preso}", controlla=False).stdout.strip())
+
+
+def _senza_lavoro(cartella, base: str, punta: str, ramo_base: str) -> bool:
+    """Vero se la punta non porta lavoro del ramo: e' il punto di partenza, o solo il ramo base portato avanti."""
+    return bool(base) and _dentro(cartella, punta, f"origin/{ramo_base}") and not _commit_propri(cartella, base, punta, ramo_base)
 
 
 def prova_unione(clone, github, repo: str, ramo: str, ramo_base: str, base: str, punte) -> tuple[list[dict], bool, list[str]]:
@@ -298,14 +312,14 @@ def lascia(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str,
         raise ErroreFlow(f"la presa di {riferimento} e' della sessione {presa['sessione']}", "la restituisce quella sessione (--sessione); se e' abbandonata, decide Mattia", CONFLITTO)
     lavoro = _esiste(notion, issue["legame"][0])
     punta = _punta(clone, f"refs/heads/{ramo}")
-    if punta and punta != presa["base"]:
+    if punta and not _senza_lavoro(clone, presa["base"], punta, ramo_base):
         raise ErroreFlow(
             f"sul ramo {ramo} ci sono commit: lasciare la presa li perderebbe",
             f"porta il ramo al gate e poi: flow implement chiudi {riferimento}; scartare del lavoro lo decide Mattia",
             PRECONDIZIONE,
         )
     remota = _punta_remota(clone, ramo)
-    if remota and remota != presa["base"]:
+    if remota and not _senza_lavoro(clone, presa["base"], remota, ramo_base):
         raise ErroreFlow(
             f"il ramo {ramo} su origin ha dei commit: la presa non e' vuota",
             f"porta il ramo al gate e poi: flow implement chiudi {riferimento}; scartare del lavoro lo decide Mattia",
