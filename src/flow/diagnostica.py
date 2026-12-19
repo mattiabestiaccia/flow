@@ -120,7 +120,7 @@ def controlli_notion(notion, oggi: datetime.date | None = None) -> list[Controll
 
 def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion=None) -> list[Controllo]:
     """Rami, worktree e issue rimasti a meta' in un repository; con Notion, anche le fasi rimaste indietro."""
-    from flow.implement import FASI_PRIMA_DI_IMPLEMENT, prova_unione, stato_presa  # qui per non creare un giro di importazioni
+    from flow.implement import FASI_PRIMA_DI_IMPLEMENT, OWNER_CON_PULIZIA_REMOTA, prova_unione, stato_presa  # qui per non creare un giro di importazioni
 
     esiti: list[Controllo] = []
     wt.git(clone, "fetch", "--prune", "origin", controlla=False)
@@ -158,6 +158,8 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
         con_ramo.add(numero)
         presa, attiva, _ = stato_presa(issue["commenti"], numero, autori)
         aperta = issue["stato"] == "open"
+        if not punta and not aperta and repo.split("/")[0] not in OWNER_CON_PULIZIA_REMOTA:
+            continue  # chiudi lascia apposta il ramo remoto nei repository che non sono di Mattia
         if attiva and aperta:
             prese[numero] = (issue["legame"][0], presa, True)
         if not presa and aperta:

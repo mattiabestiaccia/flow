@@ -14,7 +14,7 @@ from pathlib import Path
 from tests.aiuto import lancia
 from tests.finti import GestoreDiProva, GhFinto, NotionFinto
 
-from flow import implement
+from flow import diagnostica, implement
 from flow.github import GitHub
 from flow.worktree import GestoreTreehouse, elenco
 
@@ -608,6 +608,21 @@ class DoctorRepo(ConRepository):
         self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
         self.assertEqual(git(self.clone, "ls-remote", "--heads", "origin", self.ramo), "")
         self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_il_ramo_remoto_che_chiudi_lascia_fuori_dai_repository_di_mattia_non_e_a_meta(self):
+        """Fuori da OWNER_CON_PULIZIA_REMOTA chiudi lascia apposta il ramo su origin: doctor non lo deve segnalare."""
+        self.prendi()
+        self.lavora_e_unisci()
+        git(self.clone, "worktree", "remove", str(self.worktree()))
+        git(self.clone, "branch", "-D", self.ramo)
+        GitHub(self.gh).chiudi_issue(REPO, 1, f"Unito.\n\n<!-- flow chiusa ramo={self.ramo} -->")
+        self.gh.issue["altro/prova"] = self.gh.issue[REPO]
+
+        def a_meta(repo):
+            return [c for c in diagnostica.controlli_repo(self.clone, repo, GitHub(self.gh), "develop", "mattiabestiaccia") if c.esito == "a-meta"]
+
+        self.assertEqual(a_meta("altro/prova"), [])
+        self.assertEqual([c.nome for c in a_meta(REPO)], [f"ramo {self.ramo}"])
 
     def test_fase_indietro_con_il_ramo_su_un_altro_computer_non_propone_prendi_qui(self):
         self.finto.rompi = lambda metodo, percorso: (500, {"message": "guasto"}) if metodo == "PATCH" else None
