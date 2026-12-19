@@ -24,6 +24,9 @@ Un collegamento interno di Notion (internal integration) che vede **solo** la pa
 pagina_madre = "<id della pagina>"
 ```
 
+6. Crea la tabella «Lavori» sotto la pagina madre, una volta sola: `bin/flow notion prepara`.
+   Si può rilanciare: se la tabella c'è già, non cambia nulla.
+
 ## Verifica
 
 ```sh
