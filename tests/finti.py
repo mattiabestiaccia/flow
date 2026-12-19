@@ -107,7 +107,8 @@ class NotionFinto:
             assert dati["markdown_version"] == "v2"
             titolo = dati["properties"]["title"][0]["text"]["content"]
             self.figlie.setdefault(dati["parent"]["page_id"], []).append((pid, titolo))
-            self.markdown[pid] = dati["markdown"]
+            # come il servizio vero: alla creazione il primo titolo «# ...» esce dal testo
+            self.markdown[pid] = re.sub(r"\A\s*# [^\n]*\n*", "", dati["markdown"])
             return 200, {"object": "page", "id": pid}
         if m := re.fullmatch(r"/v1/pages/([^/]+)/markdown", percorso):
             pid = m.group(1)
@@ -152,6 +153,7 @@ class GhFinto:
         self.richieste = {}  # (repo, ramo) -> [dict come li da' gh pr list]
         self.comandi = []
         self.fallisci = False
+        self.elenco_in_ritardo = False  # come il servizio vero: l'elenco puo' non mostrare una issue appena aperta
 
     def _una(self, repo, numero):
         return next(i for i in self.issue[repo] if i["number"] == int(numero))
@@ -169,7 +171,7 @@ class GhFinto:
             return 0, "", ""
         if argomenti[:2] == ["issue", "list"]:
             assert opz["--label"] == "flow" and opz["--state"] in ("all", "open")
-            elenco = [i for i in self.issue.get(repo, []) if opz["--state"] == "all" or i["state"] == "OPEN"]
+            elenco = [] if self.elenco_in_ritardo else [i for i in self.issue.get(repo, []) if opz["--state"] == "all" or i["state"] == "OPEN"]
             return 0, json.dumps(elenco), ""
         if argomenti[:2] == ["issue", "view"]:
             trovate = [i for i in self.issue.get(repo, []) if i["number"] == int(argomenti[2])]
