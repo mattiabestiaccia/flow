@@ -46,7 +46,9 @@ Che cosa fa `flow`:
 
 - chiede a `sops` quella voce soltanto (`sops decrypt --extract`), e solo per i comandi che parlano con Notion;
 - tiene il valore in memoria: non lo stampa, non lo scrive, non lo passa ad altri comandi;
-- per `doctor` e `config mostra` guarda solo se il nome della voce c'è, senza decifrare.
+- `config mostra` non decifra mai: guarda solo se il nome della voce c'è;
+- `doctor` guarda il nome della voce e, se la pagina madre è configurata, decifra per i controlli di Notion; un errore di `sops` diventa una riga «manca» del rapporto, e gli altri controlli restano;
+- a `sops` passano solo `HOME`, `PATH`, `XDG_CONFIG_HOME`, `SOPS_AGE_KEY_FILE` e `SOPS_AGE_KEY_CMD`. Le altre variabili, come `SOPS_AGE_KEY`, `SOPS_AGE_SSH_PRIVATE_KEY_FILE` e `GNUPGHOME`, non passano: la chiave va in un file (`SOPS_AGE_KEY_FILE` o `~/.config/sops/age/keys.txt`) o dietro un comando (`SOPS_AGE_KEY_CMD`).
 
 Che cosa comporta: chi può lanciare `flow` con quella configurazione, e può usare la chiave di `sops`, può scrivere sotto la pagina «Lavori».
 Senza `token_sops` nulla cambia: il token si legge solo dall'ambiente.

@@ -333,8 +333,12 @@ def _doctor(args, come_json: bool, servizi: dict) -> int:
     parti = ["ambiente"]
     notion = None
     if "notion" in servizi or (cfg.token_notion_presente and cfg["notion.pagina_madre"]):
-        notion = _notion(servizi)
-        esiti += diagnostica.controlli_notion(notion)
+        try:
+            notion = _notion(servizi)
+        except ErroreFlow as e:
+            esiti.append(diagnostica.Controllo("Notion", "manca", e.causa, e.rimedio))
+        else:
+            esiti += diagnostica.controlli_notion(notion)
         parti.append("Notion")
     if args.repo:
         from flow.github import controlla_repo

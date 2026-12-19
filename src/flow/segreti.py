@@ -15,7 +15,7 @@ VOCE = "FLOW_NOTION_TOKEN"
 ATTESA = 15  # secondi
 # Solo cio' che serve a sops per trovare se stesso e la chiave: nient'altro dell'ambiente di chi chiama.
 AMBIENTE_PASSATO = ("HOME", "PATH", "XDG_CONFIG_HOME", "SOPS_AGE_KEY_FILE", "SOPS_AGE_KEY_CMD")
-RIMEDIO = "docs/notion-token.md, sezione «Dal file dei segreti»; oppure metti il token in FLOW_NOTION_TOKEN"
+RIMEDIO = f"sops riceve solo {', '.join(AMBIENTE_PASSATO)}: docs/notion-token.md, sezione «Dal file dei segreti»; oppure metti il token in FLOW_NOTION_TOKEN"
 
 
 def percorso(valore: str, ambiente: dict) -> Path | None:

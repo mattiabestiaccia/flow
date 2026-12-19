@@ -90,6 +90,19 @@ class TestSegreti(unittest.TestCase):
         self.assertIn("token di Notion: presente (voce FLOW_NOTION_TOKEN del file sops", out)
         self.assertNotIn("ENC[y]", out)
 
+    def test_doctor_senza_sops_da_il_rapporto_con_notion_che_manca(self):
+        vuota = Path(self.tmp.name) / "vuota"
+        vuota.mkdir()
+        ambiente = self.amb(FLOW_NOTION_TOKEN_SOPS=str(self.file), FLOW_NOTION_PAGINA_MADRE="abc", PATH=str(vuota))
+        codice, out, err = lancia(["doctor", "--json"], ambiente)
+        self.assertEqual(codice, 1, err)
+        controlli = {c["nome"]: c for c in json.loads(out)["controlli"]}
+        self.assertEqual(controlli["configurazione"]["esito"], "avviso")
+        self.assertEqual(controlli["token di Notion"]["esito"], "ok")
+        self.assertEqual(controlli["Notion"]["esito"], "manca")
+        self.assertIn("sops non e' installato", controlli["Notion"]["dettaglio"])
+        self.assertNotIn(SEGRETO, out + err)
+
     def test_senza_la_voce_ogni_uscita_nomina_il_file_sops(self):
         self.file.write_text("FLOW_NOTION_TOKEN=ENC[y]\n", encoding="utf-8")
         ambiente = self.amb(FLOW_NOTION_TOKEN_SOPS=str(self.file), FLOW_NOTION_PAGINA_MADRE="abc")
