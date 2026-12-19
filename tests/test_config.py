@@ -49,12 +49,6 @@ class Carica(unittest.TestCase):
         with self.assertRaises(ErroreFlow):
             config.carica(self.amb())
 
-    def test_gestore_sconosciuto_dice_i_valori_validi(self):
-        with self.assertRaises(ErroreFlow) as c:
-            config.carica(self.amb(FLOW_WORKTREE_GESTORE="boh"))
-        self.assertIn("treehouse", c.exception.rimedio)
-        self.assertIn("git", c.exception.rimedio)
-
     def test_token_di_soli_spazi_e_assente(self):
         self.assertFalse(config.carica(self.amb(FLOW_NOTION_TOKEN="  ")).token_notion_presente)
         self.assertTrue(config.carica(self.amb(FLOW_NOTION_TOKEN="x")).token_notion_presente)
@@ -112,13 +106,9 @@ class Carica(unittest.TestCase):
         self.assertEqual(codice, 3)
         self.assertIn("rimedio:", err)
 
-    def test_doctor_con_toml_rotto_o_gestore_sconosciuto(self):
+    def test_doctor_con_toml_rotto(self):
         self.file.write_text("[github\n", encoding="utf-8")
-        with self.subTest("toml rotto"):
-            self.doctor_riporta_la_configurazione_rotta(self.amb())
-        self.file.unlink()
-        with self.subTest("gestore sconosciuto"):
-            self.doctor_riporta_la_configurazione_rotta(self.amb(FLOW_WORKTREE_GESTORE="boh"))
+        self.doctor_riporta_la_configurazione_rotta(self.amb())
 
     def doctor_json(self, ambiente):
         codice, out, _ = lancia(["doctor", "--json"], ambiente)
@@ -126,23 +116,21 @@ class Carica(unittest.TestCase):
 
     def test_doctor_con_toml_rotto_usa_ancora_le_variabili_dell_ambiente(self):
         self.file.write_text("[github\n", encoding="utf-8")
-        codice, controlli = self.doctor_json(self.amb(FLOW_NOTION_PAGINA_MADRE="abc", FLOW_WORKTREE_GESTORE="git"))
+        codice, controlli = self.doctor_json(self.amb(FLOW_NOTION_PAGINA_MADRE="abc"))
         self.assertEqual(codice, 1)
         self.assertEqual(controlli["configurazione"]["esito"], "manca")
         self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
-        self.assertEqual(controlli["worktree"]["esito"], "ok")
-        self.assertIn("git", controlli["worktree"]["dettaglio"])
 
     def test_doctor_con_un_valore_sbagliato_tiene_gli_altri_valori_del_file(self):
         self.file.write_text('[notion]\npagina_madre = "abc"\n[github]\nramo_base = 3\n', encoding="utf-8")
-        codice, controlli = self.doctor_json(self.amb(FLOW_WORKTREE_GESTORE="git"))
+        codice, controlli = self.doctor_json(self.amb())
         self.assertEqual(codice, 1)
         self.assertEqual(controlli["configurazione"]["esito"], "manca")
         self.assertIn("ramo_base", controlli["configurazione"]["dettaglio"])
         self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
 
     def test_una_sezione_che_non_e_una_tabella_e_un_errore(self):
-        for testo in ('worktree = "git"\n', '[[github]]\nramo_base = "dev"\n'):
+        for testo in ('notion = "abc"\n', '[[github]]\nramo_base = "dev"\n'):
             with self.subTest(testo=testo):
                 self.file.write_text(testo, encoding="utf-8")
                 codice, _, err = lancia(["config", "mostra"], self.amb())
@@ -153,19 +141,6 @@ class Carica(unittest.TestCase):
                 self.assertEqual(codice, 1)
                 self.assertEqual(controlli["configurazione"]["esito"], "manca")
 
-    def test_doctor_con_gestore_sconosciuto_nel_file_non_lo_esegue(self):
-        self.file.write_text('[notion]\npagina_madre = "abc"\n[worktree]\ngestore = "boh"\n', encoding="utf-8")
-        codice, controlli = self.doctor_json(self.amb())
-        self.assertEqual(codice, 1)
-        self.assertEqual(controlli["worktree"]["esito"], "manca")
-        self.assertIn("boh", controlli["worktree"]["dettaglio"])
-        self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
-
-    def test_doctor_con_gestore_sconosciuto_non_lo_da_per_buono(self):
-        codice, controlli = self.doctor_json(self.amb(FLOW_WORKTREE_GESTORE="boh"))
-        self.assertEqual(codice, 1)
-        self.assertEqual(controlli["worktree"]["esito"], "manca")
-        self.assertIn("boh", controlli["worktree"]["dettaglio"])
 
 if __name__ == "__main__":
     unittest.main()

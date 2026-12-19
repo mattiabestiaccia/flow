@@ -63,6 +63,7 @@ Ogni voce porta una sigla:
 - **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- flow lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
 - **[P]** Etichetta `flow` su ogni issue aperta dalla CLI.
 - **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
+- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `mattiabestiaccia`). Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
 
 ## 4. Sottocomandi
 
@@ -71,7 +72,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | Comando | Che cosa fa | Tocca l'esterno |
 |---|---|---|
 | `flow -h`, `flow <fase> -h` | Aiuto con il contenuto del metodo e due o tre esempi **[M]** | no |
-| `flow doctor` | Diagnostica: ambiente e cose rimaste a metà **[M]** | no, sola lettura |
+| `flow doctor [--repo o/n]` | Diagnostica: ambiente, Notion e, con `--repo`, rami e issue rimasti a metà **[M]** | no, sola lettura |
 | `flow config mostra` | Configurazione risolta e da dove viene ogni valore **[P]** | no |
 | `flow stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
 | `flow vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
@@ -81,6 +82,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
 | `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
 | `flow implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
+| `flow implement lascia <o/n>#<N>` | Restituisce una presa su cui non c'è lavoro **[P]** | GitHub, Notion, disco |
 | `flow no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
 | `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
 | `flow artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
@@ -118,12 +120,17 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 |---|---|---|
 | nulla → `vibe` | `vibe apri` | riga del lavoro |
 | `vibe` → `aim` | `aim registra` | pagina `aim.md`; fase |
-| `aim` → `implement` | `implement prendi` | ramo remoto da `develop`; worktree; commento «preso da» sulla issue; campi Ramo e Sessione; fase |
+| `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree; commento «presa» sulla issue; campi Sessione e Agente; fase |
 | `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; commento con l'id della corsa; fase |
 | `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
-| `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; ramo remoto; ramo locale; worktree; campi PR; fase |
+| `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; worktree; ramo locale; ramo remoto; campo PR; fase |
+| presa → nulla | `implement lascia` | worktree; ramo locale (solo se senza commit); commento «lasciata»; campo Sessione |
 
 - **[P]** La prova d'unione è quella della regola `pulizia-rami-uniti`: antenato di `develop`, oppure richiesta di unione che risulta unita. Senza prova `chiudi` non cancella nulla ed esce 3.
+- **[P]** Un ramo appena staccato è «dentro» `develop` per forza: non vale come prova. Per questo la presa scrive nel commento il commit di partenza, e `chiudi` accetta l'antenato solo se il ramo è andato oltre.
+- **[P]** La presa non invia il ramo: lo invia il gate. La presa si vede da ogni computer perché sta nel commento della issue (riga nascosta con ramo, sessione e commit di partenza) e nella riga di Notion.
+- **[P]** Una issue già presa da un'altra sessione fa uscire `prendi` con codice 4. Una presa abbandonata la scioglie Mattia.
+- **[P]** Finché un lavoro ha altre onde aperte, `chiudi` lascia la fase a `implement`; con l'ultima onda la porta a `unito`.
 - **[P]** Una issue non si chiude da sola quando la richiesta di unione entra in `develop`: GitHub chiude con «Closes #N» solo sul ramo predefinito. Per questo la chiude `implement chiudi`.
 
 ## 6. Notion
@@ -216,18 +223,11 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 ## 10. Worktree
 
 - **[M]** Gestione unica e centralizzata sul computer, valida per ogni agente e app.
-- **[M]** Quale gestore: aperto. `treehouse` è installato (v3.1.8); una ricerca sulle alternative è in corso in M212.
-- **[P]** La CLI parla con un'interfaccia di quattro gesti. Il gestore si sceglie in configurazione (`worktree.gestore`).
-
-| Gesto | Che cosa fa |
-|---|---|
-| `prendi(repository, ramo, base)` | Dà una cartella con il ramo nuovo staccato dalla base; restituisce il percorso |
-| `rilascia(percorso)` | Restituisce o cancella la cartella; rifiuta se ci sono modifiche non registrate |
-| `elenco(repository)` | Cartelle in uso, con ramo e chi le tiene |
-| `integro()` | Dice se il gestore è installato e funziona (per `doctor`) |
-
-- **[P]** Due realizzazioni: `treehouse` (`get --lease -b <ramo> --base develop`, `return <percorso>`) e `git` (`git worktree add` in `~/Projects/<repo>-worktrees/<ramo>`), che serve da riserva e per le prove.
-- **[P]** Cambiare gestore dopo la ricerca è una riga di configurazione più una classe nuova.
+- **[M]** `treehouse` è lo standard per Claude, Codex, Antigravity e Pi; ogni worktree nasce nel luogo centralizzato (19 dicembre 2026, sessione M212).
+- **[P]** Nel codice c'è un confine solo, `worktree.py`, con due gesti: `prendi` (`treehouse get --lease --base develop -b <ramo>`) e `rilascia` (`treehouse return <percorso>`). Nessuna scelta del gestore in configurazione.
+- **[P]** Dopo `return` il worktree resta nel pool in HEAD staccato: il ramo lo cancella `implement chiudi`.
+- Fatto osservato: `treehouse` lancia un controllo aggiornamenti a ogni comando, da un processo staccato.
+- **[P]** Dove `treehouse` non c'è (la CI) le prove usano un sostituto con `git worktree`; il giro con `treehouse` vero è provato dove è installato.
 
 ## 11. Dove un aggancio aiuterebbe
 
@@ -259,9 +259,7 @@ tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due
 [github]
 owner = "mattiabestiaccia"
 ramo_base = "develop"
-
-[worktree]
-gestore = "treehouse" # oppure "git"
+autori = "mattiabestiaccia"   # chi può aver aperto una issue-intento, separati da virgola
 ```
 
 ## 13. Identità di chi chiama
@@ -290,7 +288,7 @@ gestore = "treehouse" # oppure "git"
 Non decise da nessuno; le più importanti vanno a Mattia quando servono.
 
 1. Quando e come `develop` passa in `main`.
-2. Quale gestore di worktree (ricerca in corso in M212).
+2. Come le app (Claude desktop, Codex, Antigravity) entrano in un worktree di treehouse invece di crearne uno loro.
 3. Se e quando spegnere `atelier-ai` e `tasks-axi`, e che cosa migrare.
 4. Come le skill `vibe` e `aim` chiamano la CLI: bozze in `bozze/`, da proporre come ramo di agents-kit.
 5. Nome definitivo del comando; la convenzione del corredo vorrebbe un suffisso (`-ai`).

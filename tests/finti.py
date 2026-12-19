@@ -10,7 +10,10 @@ import json
 import re
 import urllib.parse
 
+from pathlib import Path
+
 from flow.notion import Notion
+from flow.worktree import git
 
 MADRE = "madre"
 
@@ -145,8 +148,13 @@ class GhFinto:
     def __init__(self):
         self.issue = {}  # repo -> [dict]
         self.etichette = {}  # (repo, nome) -> colore
+        self.utente = "mattiabestiaccia"  # chi risulta autore delle issue aperte da qui
+        self.richieste = {}  # (repo, ramo) -> [dict come li da' gh pr list]
         self.comandi = []
         self.fallisci = False
+
+    def _una(self, repo, numero):
+        return next(i for i in self.issue[repo] if i["number"] == int(numero))
 
     def __call__(self, argomenti, ingresso=None):
         self.comandi.append(list(argomenti))
@@ -160,13 +168,50 @@ class GhFinto:
             self.etichette[(repo, argomenti[2])] = opz.get("--color")
             return 0, "", ""
         if argomenti[:2] == ["issue", "list"]:
-            assert opz["--label"] == "flow" and opz["--state"] == "all"
-            return 0, json.dumps(self.issue.get(repo, [])), ""
+            assert opz["--label"] == "flow" and opz["--state"] in ("all", "open")
+            elenco = [i for i in self.issue.get(repo, []) if opz["--state"] == "all" or i["state"] == "OPEN"]
+            return 0, json.dumps(elenco), ""
+        if argomenti[:2] == ["issue", "view"]:
+            trovate = [i for i in self.issue.get(repo, []) if i["number"] == int(argomenti[2])]
+            if not trovate:
+                return 1, "", "GraphQL: Could not resolve to an issue"
+            return 0, json.dumps({**trovate[0], "comments": [c if isinstance(c, dict) else {"body": c, "author": {"login": self.utente}} for c in trovate[0].get("commenti", [])]}), ""
+        if argomenti[:2] == ["issue", "comment"]:
+            assert opz["--body-file"] == "-"
+            self._una(repo, argomenti[2]).setdefault("commenti", []).append(ingresso)
+            return 0, "", ""
+        if argomenti[:2] == ["issue", "close"]:
+            issue = self._una(repo, argomenti[2])
+            issue["state"] = "CLOSED"
+            issue.setdefault("commenti", []).append(opz["--comment"])
+            return 0, "", ""
+        if argomenti[:2] == ["pr", "list"]:
+            return 0, json.dumps(self.richieste.get((repo, opz["--head"]), [])), ""
         if argomenti[:2] == ["issue", "create"]:
             assert opz["--body-file"] == "-" and (repo, "flow") in self.etichette
             elenco = self.issue.setdefault(repo, [])
             n = len(elenco) + 1
             url = f"https://github.com/{repo}/issues/{n}"
-            elenco.append({"number": n, "url": url, "title": opz["--title"], "state": "OPEN", "body": ingresso})
+            elenco.append({"number": n, "url": url, "title": opz["--title"], "state": "OPEN", "body": ingresso, "author": {"login": self.utente}})
             return 0, f"Creating issue in {repo}\n\n{url}\n", ""
         return 1, "", f"comando non previsto: {argomenti}"
+
+
+class GestoreDiProva:
+    """Sta al posto di treehouse dove treehouse non c'e' (la CI): stessi gesti, con git worktree.
+
+    Non e' un gestore alternativo: il codice vero usa solo treehouse, e il giro con
+    treehouse vero e' provato a parte, dove e' installato.
+    """
+
+    nome = "prova"
+
+    def prendi(self, cartella, ramo, base, chi=""):
+        radice = Path(git(cartella, "rev-parse", "--show-toplevel").stdout.strip())
+        percorso = radice.parent / f"{radice.name}-worktrees" / ramo
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        git(cartella, "worktree", "add", "-b", ramo, str(percorso), base)
+        return percorso
+
+    def rilascia(self, cartella, percorso):
+        git(cartella, "worktree", "remove", str(percorso))

@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-from flow import __version__, config, diagnostica, fasi
+from flow import __version__, config, diagnostica, fasi, implement, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
@@ -37,6 +37,9 @@ esempi:
   flow vibe registra pannello-pr --vibe vibe.md --reference reference.md
   flow aim registra pannello-pr --aim aim.md
   flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1" --intento intento.md
+  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244
+  flow implement chiudi mattiabestiaccia/brudr#12
+  flow doctor --repo mattiabestiaccia/brudr     anche i rami e le issue rimasti a meta'
 
 Ogni comando che scrive accetta --a-vuoto: dice i passi e non scrive nulla.
 
@@ -50,7 +53,6 @@ Disegno: docs/disegno.md
 
 # fase -> (onda, issue, riga «Tocca», gesti previsti)
 FASI = {
-    "implement": (3, 3, "GitHub, Notion, disco", ["prendi <owner/nome>#<N>", "chiudi <owner/nome>#<N>"]),
     "no-mistake": (4, 4, "GitHub, gate no-mistakes", ["lancia", "stato"]),
     "artefatto": (5, 5, "nulla (stampa HTML)", ["quadro", "lavoro <id>", "doctor"]),
 }
@@ -99,10 +101,12 @@ def costruisci() -> argparse.ArgumentParser:
         parents=[comune],
         formatter_class=forma,
         help="diagnostica: ambiente e cose rimaste a meta'",
-        description="Diagnostica in sola lettura. Esce 1 se manca qualcosa che blocca una fase.\nTocca: nulla.",
-        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --json",
+        description="Diagnostica in sola lettura: l'ambiente, poi cio' che e' rimasto a meta' (in Notion se c'e' il token,\nin un repository con --repo). Esce 1 se manca qualcosa o se qualcosa e' rimasto a meta'.\nNon ripara: dice il comando che ripara.\nTocca: nulla.",
+        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --repo mattiabestiaccia/flow --json",
     )
     d.add_argument("--breve", action="store_true", help="una riga se tutto e' a posto, altrimenti solo cio' che non va")
+    d.add_argument("--repo", metavar="OWNER/NOME", help="controlla anche rami, worktree e issue rimasti a meta' in questo repository")
+    d.add_argument("--cartella", metavar="DIR", help="clone locale del repository (predefinito: cartella corrente, poi ~/Projects/<nome>)")
 
     c = sub.add_parser(
         "config",
@@ -178,6 +182,24 @@ def _fasi_notion(sub, comune, forma) -> None:
     g.add_argument("--intento", required=True, metavar="FILE", help="testo dell'intento: Richiesta, Scelte di disegno, Perimetro, Prova")
     g = as_.add_parser("leggi", parents=[comune], help="stampa aim.md")
     g.add_argument("id_lavoro", metavar="<id>")
+
+    im = sub.add_parser(
+        "implement",
+        parents=[comune],
+        formatter_class=forma,
+        help="presa in carico di una issue, pulizia dopo l'unione",
+        description="Fase implement. La presa crea il ramo <N>-<titolo> da origin/develop e un worktree dal gestore\ncentrale, e lo scrive sulla issue e in Notion. Dopo l'unione, chiudi pulisce tutto.\nTocca: GitHub (commenti, issue, ramo remoto), Notion, disco (rami e worktree).\nchiudi cancella rami: lo fa solo con la prova d'unione.",
+        epilog="esempi:\n  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244\n  flow implement chiudi mattiabestiaccia/brudr#12 --a-vuoto\n  flow implement lascia mattiabestiaccia/brudr#12 --sessione M244",
+    )
+    ims = im.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
+    for nome, aiuto, genitori in (
+        ("prendi", "ramo da develop, worktree, commento sulla issue, fase implement", [comune, scrive, chi]),
+        ("chiudi", "dopo l'unione: chiude la issue, cancella ramo e worktree", [comune, scrive]),
+        ("lascia", "restituisce una presa su cui non c'e' lavoro", [comune, scrive, chi]),
+    ):
+        g = ims.add_parser(nome, parents=genitori, help=aiuto)
+        g.add_argument("riferimento", metavar="<owner/nome>#<N>", help="la issue-intento")
+        g.add_argument("--cartella", metavar="DIR", help="clone locale (predefinito: cartella corrente, poi ~/Projects/<nome>)")
 
     st = sub.add_parser(
         "stato",
@@ -262,9 +284,38 @@ def _notion_e_github(args, come_json: bool, servizi: dict) -> int:
     return OK
 
 
-def _doctor(args, come_json: bool) -> int:
+def _implement(args, come_json: bool, servizi: dict) -> int:
+    gesto = _gesto(args, ("prendi", "chiudi", "lascia"))
+    implement.analizza(args.riferimento)  # un riferimento sbagliato esce 2 prima di ogni altra cosa
+    cfg = config.carica()
+    github = servizi.get("github") or GitHub()
+    gestore = servizi.get("gestore") or worktree.GestoreTreehouse()
+    comuni = dict(ramo_base=cfg["github.ramo_base"], autori=cfg["github.autori"], cartella=args.cartella, a_vuoto=args.a_vuoto)
+    if gesto == "prendi":
+        dati, testo = implement.prendi(_notion(servizi), github, gestore, args.riferimento, _chi(args, os.environ), **comuni)
+    elif gesto == "chiudi":
+        dati, testo = implement.chiudi(_notion(servizi), github, gestore, args.riferimento, **comuni)
+    else:
+        dati, testo = implement.lascia(_notion(servizi), github, gestore, args.riferimento, _chi(args, os.environ), **comuni)
+    stampa(dati, testo, come_json)
+    return OK
+
+
+def _doctor(args, come_json: bool, servizi: dict) -> int:
     cfg, errore = config.risolvi()
-    dati = diagnostica.riepilogo(diagnostica.controlli_ambiente(cfg, errore_config=errore))
+    esiti = diagnostica.controlli_ambiente(cfg, errore_config=errore)
+    parti = ["ambiente"]
+    if "notion" in servizi or (cfg.token_notion_presente and cfg["notion.pagina_madre"]):
+        esiti += diagnostica.controlli_notion(_notion(servizi))
+        parti.append("Notion")
+    if args.repo:
+        from flow.github import controlla_repo
+
+        clone = implement.trova_cartella(controlla_repo(args.repo), args.cartella)
+        esiti += diagnostica.controlli_repo(clone, args.repo, servizi.get("github") or GitHub(), cfg["github.ramo_base"], cfg["github.autori"])
+        parti.append(args.repo)
+    dati = diagnostica.riepilogo(esiti)
+    dati["parti"] = parti
     stampa(dati, diagnostica.come_testo(dati, breve=args.breve), come_json)
     return OK if dati["a_posto"] else DA_SISTEMARE
 
@@ -304,9 +355,11 @@ def main(argv: list[str] | None = None, servizi: dict | None = None) -> int:
             parser.print_help()
             return OK
         if args.comando == "doctor":
-            return _doctor(args, come_json)
+            return _doctor(args, come_json, servizi or {})
         if args.comando == "config":
             return _config(args, come_json)
+        if args.comando == "implement":
+            return _implement(args, come_json, servizi or {})
         if args.comando in ("vibe", "aim", "stato", "notion"):
             return _notion_e_github(args, come_json, servizi or {})
         return _fase(args, come_json)
