@@ -139,7 +139,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 - **[M]** Notion è il luogo di `vibe` e `aim`. L'accesso degli agenti è autonomo e coerente, senza interpellare Mattia.
 - **[M]** Fatto verificato (Context7 `/websites/developers_notion_guides`): un collegamento interno vede solo le pagine condivise con lui e le loro figlie. Una pagina si scarica con `GET /v1/pages/{id}/markdown`.
 - **[P]** Una sola pagina madre, «Lavori», condivisa con il collegamento. Tutto ciò che la CLI scrive sta lì sotto: così l'accesso è limitato senza dover aprire tutto il Notion.
-- **[P]** La CLI parla con l'API di Notion direttamente, con il token letto dall'ambiente. Così funziona uguale in ogni famiglia di agenti; il connettore di Claude resta un comodo, non la strada.
+- **[P]** La CLI parla con l'API di Notion direttamente, con il token letto dall'ambiente o da un file `sops` (sezione 12). Così funziona uguale in ogni famiglia di agenti; il connettore di Claude resta un comodo, non la strada.
 
 ### Struttura
 
@@ -258,6 +258,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 [notion]
 pagina_madre = ""     # id della pagina «Lavori»
 tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due chiamate
+token_sops = ""       # facoltativo: file sops con la voce FLOW_NOTION_TOKEN, letto se la variabile manca
 
 [github]
 owner = "mattiabestiaccia"

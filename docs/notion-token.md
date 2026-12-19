@@ -18,7 +18,7 @@ Un collegamento interno di Notion (internal integration) che vede **solo** la pa
    2. Scheda «Content access»: scegli solo la pagina «Lavori».
       Il collegamento vede quella pagina e tutto ciò che nasce lì sotto, e nient'altro.
 3. Copia il token del collegamento nel tuo gestore dei segreti.
-4. Fai arrivare il token agli agenti come variabile d'ambiente `FLOW_NOTION_TOKEN`.
+4. Fai arrivare il token agli agenti come variabile d'ambiente `FLOW_NOTION_TOKEN`, oppure da un file cifrato con `sops` (sezione «Dal file dei segreti»).
    Come farlo per ogni famiglia di agenti è una scelta di configurazione ancora aperta (disegno, sezione 16, punto 6).
 5. Copia l'id della pagina «Lavori» (la parte finale del suo indirizzo) in `~/.config/flow/config.toml`:
 
@@ -66,7 +66,7 @@ La riga «token di Notion» deve dire «presente». Il valore non viene mai stam
 Alla scadenza Notion rifiuta il token e flow dice «Notion rifiuta il token».
 
 1. In «Developer connections» apri il collegamento `flow`, rigenera il token e scegli di nuovo la scadenza.
-2. Sostituisci il token nel tuo gestore dei segreti e in `FLOW_NOTION_TOKEN`.
+2. Sostituisci il token nel tuo gestore dei segreti e in `FLOW_NOTION_TOKEN`, o nel file `sops` indicato da `token_sops`.
 3. Aggiorna la scadenza nella voce dell'elenco dei token dei servizi (mai il valore).
 4. Verifica con una chiamata vera: `bin/flow stato` legge la tabella «Lavori» da Notion e non scrive nulla.
 
