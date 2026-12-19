@@ -6,9 +6,10 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.aiuto import lancia
+
 from flow import config, segreti
 from flow.errori import PRECONDIZIONE, ErroreFlow
-from tests.aiuto import lancia
 
 SEGRETO = "ntn_valore-che-non-deve-uscire"
 
