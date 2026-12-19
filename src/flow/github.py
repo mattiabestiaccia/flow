@@ -68,3 +68,62 @@ class GitHub:
         if not m:
             raise ErroreFlow(f"gh non ha restituito l'indirizzo della issue: «{url}»", "flow stato, per vedere se la issue esiste gia'", SERVIZIO)
         return {"numero": int(m.group(1)), "url": url, "titolo": titolo, "stato": "open"}
+
+    # --- presa in carico e chiusura (onda 3) ------------------------------
+
+    def issue(self, repo: str, numero: int) -> dict:
+        out = self._ok(["issue", "view", str(numero), "--repo", repo, "--json", "number,url,title,state,body,comments,author"])
+        i = json.loads(out)
+        return {
+            "numero": i["number"], "url": i["url"], "titolo": i["title"], "stato": i["state"].lower(),
+            "legame": leggi_marca(i.get("body", "")), "corpo": i.get("body", ""), "commenti": [{"testo": c.get("body") or "", "autore": (c.get("author") or {}).get("login", "")} for c in i.get("comments", [])],
+            "autore": (i.get("author") or {}).get("login", ""),
+        }
+
+    def commenta(self, repo: str, numero: int, testo: str) -> None:
+        self._ok(["issue", "comment", str(numero), "--repo", repo, "--body-file", "-"], testo)
+
+    def chiudi_issue(self, repo: str, numero: int, testo: str) -> None:
+        self._ok(["issue", "close", str(numero), "--repo", repo, "--comment", testo])
+
+    def richieste_di_unione(self, repo: str, ramo: str) -> list[dict]:
+        out = self._ok(["pr", "list", "--repo", repo, "--head", ramo, "--state", "all", "--json", "number,url,state,baseRefName,headRefOid"])
+        return [{"numero": p["number"], "url": p["url"], "stato": p["state"].lower(), "base": p["baseRefName"], "testa": p.get("headRefOid", "")} for p in json.loads(out or "[]")]
+
+    def utente(self) -> str:
+        return self._ok(["api", "user", "--jq", ".login"]).strip()
+
+    def issue_aperte(self, repo: str) -> list[dict]:
+        out = self._ok(["issue", "list", "--repo", repo, "--label", ETICHETTA, "--state", "open", "--limit", "500", "--json", "number,url,title,body"])
+        return [{"numero": i["number"], "url": i["url"], "titolo": i["title"], "legame": leggi_marca(i.get("body", ""))} for i in json.loads(out or "[]")]
+
+
+def autori_ammessi(autori: str) -> list[str]:
+    return [a.strip().lower() for a in autori.split(",") if a.strip()]
+
+
+def issue_di_flow(github: GitHub, repo: str, numero: int, autori: str) -> dict:
+    """Una issue-intento fidata: ha la riga nascosta e l'ha aperta un autore ammesso.
+
+    Il testo della issue diventa l'intento del gate, cioe' un'istruzione per un agente:
+    in un repository pubblico chiunque puo' aprire una issue, quindi l'autore si controlla.
+    Anche chi scrive da qui deve essere ammesso: la presa si legge solo dai suoi commenti.
+    """
+    issue = github.issue(repo, numero)
+    if not issue["legame"]:
+        raise ErroreFlow(f"{repo}#{numero} non e' una issue-intento di flow: manca la riga nascosta", "le issue-intento le apre: flow aim issue -h", PRECONDIZIONE)
+    ammessi = autori_ammessi(autori)
+    if issue["autore"].lower() not in ammessi:
+        raise ErroreFlow(
+            f"{repo}#{numero} e' stata aperta da «{issue['autore'] or 'sconosciuto'}», che non e' fra gli autori ammessi ({', '.join(ammessi)})",
+            "il testo di una issue diventa istruzione per il gate: se l'autore e' fidato lo aggiunge Mattia a github.autori in config.toml",
+            PRECONDIZIONE,
+        )
+    utente = github.utente()
+    if utente.lower() not in ammessi:
+        raise ErroreFlow(
+            f"gh e' autenticato come «{utente}», che non e' fra gli autori ammessi ({', '.join(ammessi)}): i commenti di flow scritti da qui non varrebbero",
+            "autentica gh con un autore ammesso (gh auth switch), oppure lo aggiunge Mattia a github.autori in config.toml",
+            PRECONDIZIONE,
+        )
+    return issue

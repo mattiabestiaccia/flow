@@ -13,7 +13,6 @@ from flow.errori import PRECONDIZIONE, ErroreFlow
 
 VARIABILE_TOKEN = "FLOW_NOTION_TOKEN"
 VARIABILE_FILE = "FLOW_CONFIG"
-GESTORI = ("treehouse", "git")
 
 # chiave -> (sezione, nome nel file, variabile d'ambiente, valore predefinito)
 CHIAVI = {
@@ -21,7 +20,8 @@ CHIAVI = {
     "notion.tabella": ("notion", "tabella", "FLOW_NOTION_TABELLA", ""),
     "github.owner": ("github", "owner", "FLOW_GITHUB_OWNER", "mattiabestiaccia"),
     "github.ramo_base": ("github", "ramo_base", "FLOW_RAMO_BASE", "develop"),
-    "worktree.gestore": ("worktree", "gestore", "FLOW_WORKTREE_GESTORE", "treehouse"),
+    # Chi puo' aver aperto una issue-intento: il suo testo diventa istruzione per il gate.
+    "github.autori": ("github", "autori", "FLOW_GITHUB_AUTORI", "mattiabestiaccia"),
 }
 
 
@@ -109,13 +109,6 @@ def risolvi(ambiente: dict | None = None) -> tuple[Configurazione, ErroreFlow | 
                     PRECONDIZIONE,
                 ))
             valori[chiave] = Valore(predefinito, "predefinito")
-    gestore = valori["worktree.gestore"]
-    if gestore.valore not in GESTORI:
-        errori.append(ErroreFlow(
-            f"gestore dei worktree sconosciuto: «{gestore.valore}» (fonte: {gestore.fonte})",
-            f"valori validi: {', '.join(GESTORI)}",
-            PRECONDIZIONE,
-        ))
     return Configurazione(file, presente, valori, _token_presente(ambiente)), (errori[0] if errori else None)
 
 

@@ -51,10 +51,15 @@ class Ambiente(unittest.TestCase):
         esiti = per_nome(diagnostica.controlli_ambiente(cfg(), trova=tutto_presente, esegue=va_bene, versione_python=(3, 10, 4)))
         self.assertEqual(esiti["python"].esito, "manca")
 
-    def test_gestore_git_non_chiede_altri_programmi(self):
-        c = cfg(FLOW_WORKTREE_GESTORE="git")
-        esiti = per_nome(diagnostica.controlli_ambiente(c, trova=lambda n: "/usr/bin/git" if n == "git" else None, esegue=va_bene, versione_python=(3, 12, 0)))
-        self.assertEqual(esiti["worktree"].esito, "ok")
+
+class Riepilogo(unittest.TestCase):
+    def test_un_passaggio_a_meta_non_e_a_posto(self):
+        ok = diagnostica.Controllo("a", "ok", "")
+        self.assertTrue(diagnostica.riepilogo([ok, diagnostica.Controllo("b", "avviso", "")])["a_posto"])
+        dati = diagnostica.riepilogo([ok, diagnostica.Controllo("ramo 1-x", "a-meta", "unito ma non pulito", "flow implement chiudi o/n#1")])
+        self.assertFalse(dati["a_posto"])
+        self.assertEqual(dati["a_meta"], 1)
+        self.assertIn("flow implement chiudi o/n#1", diagnostica.come_testo(dati, breve=True))
 
 
 class Testo(unittest.TestCase):
