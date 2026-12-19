@@ -76,8 +76,8 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
 | `flow vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
 | `flow vibe registra <id> --vibe f --reference f` | Carica o sostituisce le due pagine **[P]** | Notion |
-| `flow vibe leggi <id>` | Scarica le due pagine in Markdown **[P]** | no, sola lettura |
-| `flow aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim` **[P]** | Notion |
+| `flow vibe leggi <id>`, `flow aim leggi <id>` | Stampa un documento in Markdown **[P]** | no, sola lettura |
+| `flow aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim`. Con `--titolo` il lavoro può cominciare da qui, senza vibe **[P]** | Notion |
 | `flow aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
 | `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
 | `flow implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
@@ -162,7 +162,9 @@ Lavori (pagina madre, condivisa con il collegamento)
 
 - **[P]** Issue e PR sono testo e non relazioni: la fonte resta GitHub, in Notion c'è solo il rimando.
 - **[P]** Versione dell'API: `2026-03-11`, con Markdown `v2`. Chiamate usate: crea pagina, aggiorna proprietà, interroga la sorgente dati, leggi e scrivi Markdown.
-- **Da verificare con il token vero:** la creazione di una pagina con contenuto Markdown in una sola chiamata, e la sostituzione completa del contenuto. Fino ad allora le prove usano un Notion finto in memoria.
+- Documentato (Context7 `/websites/developers_notion_guides`, 19 dicembre 2026): una pagina si crea con il suo Markdown in una chiamata (`POST /v1/pages`, campo `markdown`) e si sostituisce per intero con `PATCH /v1/pages/{id}/markdown`, tipo `replace_content`.
+- **Da provare con il token vero:** tutte le chiamate, e in particolare la creazione della tabella (`POST /v1/databases` con `initial_data_source`), di cui non ho letto la pagina di riferimento. Fino ad allora le prove usano un Notion finto in memoria.
+- **[P]** L'id della tabella non si scrive a mano: la CLI la trova sotto la pagina madre a ogni comando. `notion.tabella` in configurazione serve solo a risparmiare due chiamate.
 
 ## 7. GitHub
 
@@ -252,7 +254,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 ```toml
 [notion]
 pagina_madre = ""     # id della pagina «Lavori»
-tabella = ""          # id della sorgente dati; lo scrive a mano chi lancia `notion prepara`
+tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due chiamate
 
 [github]
 owner = "mattiabestiaccia"
@@ -265,7 +267,7 @@ gestore = "treehouse" # oppure "git"
 ## 13. Identità di chi chiama
 
 - **[P]** Famiglia e sessione servono per i campi Agente e Sessione e per i commenti. Si leggono da `FLOW_AGENTE` e `FLOW_SESSIONE`, oppure da `--agente` e `--sessione`.
-- **[P]** Se mancano, la famiglia si riconosce dall'ambiente come fa `atelier-ai`; la sessione resta vuota e il comando lo dice.
+- **[P]** Se mancano, le colonne Agente e Sessione restano vuote: flow non deduce la famiglia da altre variabili d'ambiente.
 
 ## 14. Linguaggio e dipendenze
 
