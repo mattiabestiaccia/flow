@@ -2,7 +2,7 @@
 
 La CLI del metodo di lavoro di Mattia: `vibe` → `aim` → `implement` ⇄ `no-mistake`.
 
-**Il nome `flow` è provvisorio.** L'ha scelto l'agente che ha aperto il progetto (sessione M244, 19 dicembre 2026); il nome definitivo lo decide Mattia.
+Il nome `flow` l'ha deciso Mattia il 19 dicembre 2026.
 
 ## Che cosa fa
 

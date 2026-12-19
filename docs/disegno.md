@@ -14,7 +14,7 @@ Ogni voce porta una sigla:
 - **[M]** Vale per ogni famiglia di agenti (Claude, Codex, Pi, Antigravity) e per app desktop e CLI.
 - **[M]** Ha comandi di diagnostica e un `-h` che spiega il contenuto.
 - **[M]** Ha una modalità che produce artefatti HTML, su richiesta.
-- **[P]** Il nome `flow` è provvisorio, scelto dalla sessione M244.
+- **[M]** Lo strumento si chiama `flow`, in `~/Projects/flow`; il repository nasce pubblico (19 dicembre 2026).
 - **[P]** La CLI tiene stato e passaggi di fase. Le skill `vibe` e `aim` restano per la conversazione e chiamano la CLI nei punti di registrazione.
 - **[P]** La CLI non parla mai con Mattia e non fa domande: quando l'uscita non è un terminale non c'è nessuna interazione.
 
