@@ -61,10 +61,11 @@ def carica(ambiente: dict | None = None) -> Configurazione:
     ambiente = dict(os.environ) if ambiente is None else ambiente
     file = percorso_file(ambiente)
     dal_file: dict = {}
+    presente = True
     try:
-        presente = file.is_file()
-        if presente:
-            dal_file = tomllib.loads(file.read_text(encoding="utf-8"))
+        dal_file = tomllib.loads(file.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        presente = False
     except OSError as e:
         raise ErroreFlow(
             f"il file di configurazione {file} non si legge: {e.strerror or e}",
@@ -100,4 +101,15 @@ def carica(ambiente: dict | None = None) -> Configurazione:
             f"valori validi: {', '.join(GESTORI)}",
             PRECONDIZIONE,
         )
-    return Configurazione(file, presente, valori, bool(ambiente.get(VARIABILE_TOKEN, "").strip()))
+    return Configurazione(file, presente, valori, _token_presente(ambiente))
+
+
+def predefinita(ambiente: dict | None = None) -> Configurazione:
+    """Soli valori predefiniti, senza leggere il file: serve a doctor quando la configurazione e' rotta."""
+    ambiente = dict(os.environ) if ambiente is None else ambiente
+    valori = {chiave: Valore(predefinito, "predefinito") for chiave, (_, _, _, predefinito) in CHIAVI.items()}
+    return Configurazione(percorso_file(ambiente), False, valori, _token_presente(ambiente))
+
+
+def _token_presente(ambiente: dict) -> bool:
+    return bool(ambiente.get(VARIABILE_TOKEN, "").strip())

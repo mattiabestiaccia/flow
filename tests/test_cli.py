@@ -39,6 +39,22 @@ class UsoSbagliato(unittest.TestCase):
         self.assertIn("errore:", err)
         self.assertIn("rimedio: flow -h", err)
 
+    def test_opzione_sconosciuta_elenca_le_opzioni_del_comando_sbagliato(self):
+        casi = {
+            ("--boh",): ("--json", "--version", "rimedio: flow -h"),
+            ("doctor", "--boh"): ("--json", "--breve", "rimedio: flow doctor -h"),
+            ("doctor", "--breve", "x"): ("--breve", "rimedio: flow doctor -h"),
+            ("config", "mostra", "--boh"): ("--json", "rimedio: flow config mostra -h"),
+        }
+        for argv, attese in casi.items():
+            with self.subTest(argv=argv):
+                codice, out, err = lancia(list(argv))
+                self.assertEqual(codice, 2)
+                self.assertEqual(out, "")
+                self.assertIn(argv[-1], err)
+                for attesa in attese:
+                    self.assertIn(attesa, err)
+
     def test_comando_sconosciuto_dice_i_valori_validi(self):
         codice, _, err = lancia(["pippo"])
         self.assertEqual(codice, 2)

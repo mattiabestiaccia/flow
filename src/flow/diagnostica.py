@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 from flow import PYTHON_MINIMO
 from flow.config import VARIABILE_TOKEN, Configurazione
+from flow.errori import ErroreFlow
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ def _esegue(comando: list[str]) -> tuple[int, str]:
     return r.returncode, righe[-1] if righe else ""
 
 
-def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, versione_python=None) -> list[Controllo]:
+def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, versione_python=None, errore_config: ErroreFlow | None = None) -> list[Controllo]:
     esiti: list[Controllo] = []
     v = versione_python or sys.version_info[:3]
     if tuple(v[:2]) >= PYTHON_MINIMO:
@@ -67,7 +68,9 @@ def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, 
     else:
         esiti.append(Controllo("worktree", "manca", f"gestore «{gestore}» non trovato nel PATH", 'in config.toml scrivi [worktree] gestore = "git", oppure installa il gestore (lo decide Mattia)'))
 
-    if cfg.file_presente:
+    if errore_config:
+        esiti.append(Controllo("configurazione", "manca", errore_config.causa, errore_config.rimedio))
+    elif cfg.file_presente:
         esiti.append(Controllo("configurazione", "ok", str(cfg.file)))
     else:
         esiti.append(Controllo("configurazione", "avviso", f"{cfg.file} non c'e': valgono i valori predefiniti", "flow config mostra"))

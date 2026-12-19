@@ -245,7 +245,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 
 ## 12. Configurazione
 
-- **[P]** File: `~/.config/flow/config.toml`. Contiene solo dati non segreti.
+- **[P]** File: `~/.config/flow/config.toml`. Contiene solo dati non segreti. Il percorso si risolve in quest'ordine: la variabile `FLOW_CONFIG`, se c'è; poi `$XDG_CONFIG_HOME/flow/config.toml`, se `XDG_CONFIG_HOME` c'è; infine `~/.config/flow/config.toml`. `flow config mostra` stampa il percorso scelto.
 - **[P]** Il token di Notion si legge **solo** dalla variabile d'ambiente `FLOW_NOTION_TOKEN`. La CLI non lo scrive, non lo stampa e non lo mette in nessun file.
 - **[P]** Ogni valore del file si può sostituire con una variabile `FLOW_…`. `flow config mostra` dice da dove viene ogni valore.
 

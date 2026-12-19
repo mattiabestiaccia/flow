@@ -68,18 +68,57 @@ class Carica(unittest.TestCase):
         self.assertEqual(codice, 3)
         self.assertIn("rimedio:", err)
 
+    def doctor_riporta_la_configurazione_rotta(self, ambiente):
+        codice, out, err = lancia(["doctor"], ambiente)
+        self.assertEqual(codice, 1)
+        self.assertEqual(err, "")
+        self.assertRegex(out, r"MANCA\s+configurazione: ")
+        for altro in ("python:", "git:", "token di Notion:"):
+            self.assertIn(altro, out)
+        codice, out, _ = lancia(["doctor", "--json"], ambiente)
+        self.assertEqual(codice, 1)
+        controlli = {c["nome"]: c for c in json.loads(out)["controlli"]}
+        self.assertEqual(controlli["configurazione"]["esito"], "manca")
+        self.assertTrue(controlli["configurazione"]["rimedio"])
+
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root legge anche i file con permessi 000")
-    def test_file_illeggibile_esce_tre_con_rimedio(self):
+    def test_file_illeggibile(self):
         self.file.write_text('[github]\nramo_base = "dev"\n', encoding="utf-8")
         self.file.chmod(0)
         self.addCleanup(self.file.chmod, 0o600)
-        for argv in (["doctor"], ["config", "mostra"]):
-            with self.subTest(argv=argv):
-                codice, _, err = lancia(argv, self.amb())
-                self.assertEqual(codice, 3)
-                self.assertIn("errore:", err)
-                self.assertIn("rimedio:", err)
+        codice, _, err = lancia(["config", "mostra"], self.amb())
+        self.assertEqual(codice, 3)
+        self.assertIn("errore:", err)
+        self.assertIn("rimedio:", err)
+        self.doctor_riporta_la_configurazione_rotta(self.amb())
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root attraversa anche le cartelle con permessi 000")
+    def test_cartella_illeggibile_non_vale_come_file_assente(self):
+        cartella = Path(self.tmp.name) / "chiusa"
+        cartella.mkdir()
+        file = cartella / "config.toml"
+        file.write_text('[github]\nramo_base = "dev"\n', encoding="utf-8")
+        cartella.chmod(0)
+        self.addCleanup(cartella.chmod, 0o700)
+        ambiente = {"FLOW_CONFIG": str(file)}
+        codice, out, err = lancia(["config", "mostra"], ambiente)
+        self.assertEqual(codice, 3)
+        self.assertEqual(out, "")
+        self.assertIn("rimedio:", err)
+        self.doctor_riporta_la_configurazione_rotta(ambiente)
+
+    def test_una_cartella_al_posto_del_file_e_un_errore(self):
+        codice, _, err = lancia(["config", "mostra"], {"FLOW_CONFIG": self.tmp.name})
+        self.assertEqual(codice, 3)
+        self.assertIn("rimedio:", err)
+
+    def test_doctor_con_toml_rotto_o_gestore_sconosciuto(self):
+        self.file.write_text("[github\n", encoding="utf-8")
+        with self.subTest("toml rotto"):
+            self.doctor_riporta_la_configurazione_rotta(self.amb())
+        self.file.unlink()
+        with self.subTest("gestore sconosciuto"):
+            self.doctor_riporta_la_configurazione_rotta(self.amb(FLOW_WORKTREE_GESTORE="boh"))
 
 if __name__ == "__main__":
     unittest.main()

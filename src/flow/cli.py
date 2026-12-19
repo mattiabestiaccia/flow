@@ -65,6 +65,13 @@ class _Parser(argparse.ArgumentParser):
         kwargs.setdefault("allow_abbrev", False)
         super().__init__(*args, **kwargs)
 
+    def parse_known_args(self, args=None, namespace=None):
+        ns, resto = super().parse_known_args(args, namespace)
+        if resto:
+            opzioni = ", ".join(s for a in self._actions for s in a.option_strings)
+            raise _Uso(f"argomenti non riconosciuti: {' '.join(resto)}; opzioni valide di {self.prog}: {opzioni}", self.prog)
+        return ns, resto
+
     def error(self, message):
         raise _Uso(message, self.prog)
 
@@ -118,8 +125,11 @@ def costruisci() -> argparse.ArgumentParser:
 
 
 def _doctor(args, come_json: bool) -> int:
-    cfg = config.carica()
-    dati = diagnostica.riepilogo(diagnostica.controlli_ambiente(cfg))
+    try:
+        cfg, errore = config.carica(), None
+    except ErroreFlow as e:
+        cfg, errore = config.predefinita(), e
+    dati = diagnostica.riepilogo(diagnostica.controlli_ambiente(cfg, errore_config=errore))
     stampa(dati, diagnostica.come_testo(dati, breve=args.breve), come_json)
     return OK if dati["a_posto"] else DA_SISTEMARE
 
