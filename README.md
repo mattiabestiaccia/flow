@@ -40,4 +40,4 @@ python3 -m unittest discover -s tests -t .
 
 ## Accesso a Notion
 
-La CLI legge il token dalla variabile d'ambiente `FLOW_NOTION_TOKEN` e non lo scrive mai. Come crearlo: [docs/notion-token.md](docs/notion-token.md).
+La CLI legge il token dalla variabile d'ambiente `FLOW_NOTION_TOKEN` oppure, se `notion.token_sops` lo indica, da un file cifrato con `sops`. Non lo scrive e non lo stampa mai. Come crearlo: [docs/notion-token.md](docs/notion-token.md).

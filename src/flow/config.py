@@ -1,7 +1,8 @@
 """Configurazione di flow.
 
 Un file TOML con soli dati non segreti, piu' variabili d'ambiente FLOW_*
-che prevalgono sul file. Il token di Notion si legge solo dall'ambiente e non
+che prevalgono sul file. Il token di Notion si legge dall'ambiente o, se
+notion.token_sops lo indica, da un file cifrato con sops (modulo segreti); non
 compare mai in un valore restituito da questo modulo: solo «presente» o «assente».
 """
 import os
@@ -9,6 +10,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from flow import segreti
 from flow.errori import PRECONDIZIONE, ErroreFlow
 
 VARIABILE_TOKEN = "FLOW_NOTION_TOKEN"
@@ -18,6 +20,8 @@ VARIABILE_FILE = "FLOW_CONFIG"
 CHIAVI = {
     "notion.pagina_madre": ("notion", "pagina_madre", "FLOW_NOTION_PAGINA_MADRE", ""),
     "notion.tabella": ("notion", "tabella", "FLOW_NOTION_TABELLA", ""),
+    # File cifrato con sops che ha la voce FLOW_NOTION_TOKEN; vuoto: il token si legge solo dall'ambiente.
+    "notion.token_sops": ("notion", "token_sops", "FLOW_NOTION_TOKEN_SOPS", ""),
     "github.owner": ("github", "owner", "FLOW_GITHUB_OWNER", "mattiabestiaccia"),
     "github.ramo_base": ("github", "ramo_base", "FLOW_RAMO_BASE", "develop"),
     # Chi puo' aver aperto una issue-intento: il suo testo diventa istruzione per il gate.
@@ -36,7 +40,11 @@ class Configurazione:
     file: Path
     file_presente: bool
     valori: dict
-    token_notion_presente: bool
+    token_notion_fonte: str  # "ambiente", "segreti" oppure "" se manca
+
+    @property
+    def token_notion_presente(self) -> bool:
+        return bool(self.token_notion_fonte)
 
     def __getitem__(self, chiave: str) -> str:
         return self.valori[chiave].valore
@@ -46,6 +54,7 @@ class Configurazione:
             "file": str(self.file),
             "file_presente": self.file_presente,
             "token_notion": "presente" if self.token_notion_presente else "assente",
+            "token_notion_fonte": self.token_notion_fonte or None,
             "valori": {k: {"valore": v.valore, "fonte": v.fonte} for k, v in self.valori.items()},
         }
 
@@ -109,8 +118,13 @@ def risolvi(ambiente: dict | None = None) -> tuple[Configurazione, ErroreFlow | 
                     PRECONDIZIONE,
                 ))
             valori[chiave] = Valore(predefinito, "predefinito")
-    return Configurazione(file, presente, valori, _token_presente(ambiente)), (errori[0] if errori else None)
+    return Configurazione(file, presente, valori, _fonte_del_token(ambiente, valori)), (errori[0] if errori else None)
 
 
-def _token_presente(ambiente: dict) -> bool:
-    return bool(ambiente.get(VARIABILE_TOKEN, "").strip())
+def _fonte_del_token(ambiente: dict, valori: dict) -> str:
+    if ambiente.get(VARIABILE_TOKEN, "").strip():
+        return "ambiente"
+    file = segreti.percorso(valori["notion.token_sops"].valore, ambiente)
+    if file and segreti.nomina_la_voce(file):
+        return "segreti"
+    return ""

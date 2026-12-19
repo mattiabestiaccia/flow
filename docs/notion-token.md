@@ -30,6 +30,27 @@ pagina_madre = "<id della pagina>"
 6. Crea la tabella «Lavori» sotto la pagina madre, una volta sola: `bin/flow notion prepara`.
    Si può rilanciare: se la tabella c'è già, non cambia nulla.
 
+## Dal file dei segreti
+
+Se il token sta in un file cifrato con `sops`, `flow` lo prende da lì quando la variabile `FLOW_NOTION_TOKEN` manca.
+
+1. Nel file cifrato la voce si chiama `FLOW_NOTION_TOKEN`, a inizio riga.
+2. In `~/.config/flow/config.toml` indica il file:
+
+```toml
+[notion]
+token_sops = "~/percorso/del/file.sops.yaml"
+```
+
+Che cosa fa `flow`:
+
+- chiede a `sops` quella voce soltanto (`sops decrypt --extract`), e solo per i comandi che parlano con Notion;
+- tiene il valore in memoria: non lo stampa, non lo scrive, non lo passa ad altri comandi;
+- per `doctor` e `config mostra` guarda solo se il nome della voce c'è, senza decifrare.
+
+Che cosa comporta: chi può lanciare `flow` con quella configurazione, e può usare la chiave di `sops`, può scrivere sotto la pagina «Lavori».
+Senza `token_sops` nulla cambia: il token si legge solo dall'ambiente.
+
 ## Verifica
 
 ```sh

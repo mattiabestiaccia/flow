@@ -76,7 +76,7 @@ def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, 
         esiti.append(Controllo("configurazione", "avviso", f"{cfg.file} non c'e': valgono i valori predefiniti", "flow config mostra"))
 
     if cfg.token_notion_presente:
-        esiti.append(Controllo("token di Notion", "ok", "presente"))
+        esiti.append(Controllo("token di Notion", "ok", "presente" + (" (dal file dei segreti)" if cfg.token_notion_fonte == "segreti" else "")))
     else:
         esiti.append(Controllo("token di Notion", "manca", f"variabile {VARIABILE_TOKEN} assente: vibe e aim non possono registrare", "lo crea Mattia: docs/notion-token.md"))
 

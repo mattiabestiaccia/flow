@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-from flow import __version__, config, diagnostica, fasi, gate, implement, worktree
+from flow import __version__, config, diagnostica, fasi, gate, implement, segreti, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
@@ -48,7 +48,7 @@ codici di uscita:
   0 fatto, o gia' fatto   1 doctor ha trovato qualcosa   2 uso sbagliato
   3 manca una precondizione   4 conflitto   5 errore di un servizio esterno
 
-Il token di Notion si legge solo dalla variabile FLOW_NOTION_TOKEN.
+Il token di Notion si legge dalla variabile FLOW_NOTION_TOKEN o, con notion.token_sops, da un file sops.
 Disegno: docs/disegno.md
 """
 
@@ -252,6 +252,8 @@ def _notion(servizi: dict) -> Notion:
         return servizi["notion"]
     cfg = config.carica()
     token = os.environ.get(config.VARIABILE_TOKEN, "").strip()
+    if not token and cfg.token_notion_fonte == "segreti":
+        token = segreti.leggi_token(segreti.percorso(cfg["notion.token_sops"], os.environ))
     if not token:
         raise ErroreFlow(f"manca il token di Notion (variabile {config.VARIABILE_TOKEN})", "lo crea Mattia: docs/notion-token.md", PRECONDIZIONE)
     if not cfg["notion.pagina_madre"]:
@@ -345,6 +347,12 @@ def _doctor(args, come_json: bool, servizi: dict) -> int:
     return OK if dati["a_posto"] else DA_SISTEMARE
 
 
+def _da_dove(cfg) -> str:
+    if cfg.token_notion_fonte == "segreti":
+        return f"voce {config.VARIABILE_TOKEN} del file sops {cfg['notion.token_sops']}"
+    return f"variabile {config.VARIABILE_TOKEN}"
+
+
 def _config(args, come_json: bool) -> int:
     if args.gesto != "mostra":
         raise _Uso("manca il gesto; valori validi: mostra", "flow config")
@@ -352,7 +360,7 @@ def _config(args, come_json: bool) -> int:
     dati = cfg.come_dati()
     righe = [
         f"file: {dati['file']} ({'presente' if dati['file_presente'] else 'assente'})",
-        f"token di Notion: {dati['token_notion']} (variabile {config.VARIABILE_TOKEN})",
+        f"token di Notion: {dati['token_notion']} ({_da_dove(cfg)})",
     ]
     for chiave, v in dati["valori"].items():
         righe.append(f"{chiave} = {v['valore'] or '(vuoto)'}  [{v['fonte']}]")
