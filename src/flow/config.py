@@ -87,6 +87,13 @@ def risolvi(ambiente: dict | None = None) -> tuple[Configurazione, ErroreFlow | 
             "correggi il file, oppure spostalo e rilancia: flow config mostra",
             PRECONDIZIONE,
         ))
+    for sezione in dict.fromkeys(sezione for sezione, _, _, _ in CHIAVI.values()):
+        if not isinstance(dal_file.get(sezione, {}), dict):
+            errori.append(ErroreFlow(
+                f"nel file {file} la voce [{sezione}] deve essere una tabella",
+                f"scrivi [{sezione}] su una riga e sotto le sue chiavi",
+                PRECONDIZIONE,
+            ))
     valori = {}
     for chiave, (sezione, nome, variabile, predefinito) in CHIAVI.items():
         nel_file = dal_file.get(sezione, {}) if isinstance(dal_file.get(sezione, {}), dict) else {}

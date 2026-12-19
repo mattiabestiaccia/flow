@@ -141,6 +141,18 @@ class Carica(unittest.TestCase):
         self.assertIn("ramo_base", controlli["configurazione"]["dettaglio"])
         self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
 
+    def test_una_sezione_che_non_e_una_tabella_e_un_errore(self):
+        for testo in ('worktree = "git"\n', '[[github]]\nramo_base = "dev"\n'):
+            with self.subTest(testo=testo):
+                self.file.write_text(testo, encoding="utf-8")
+                codice, _, err = lancia(["config", "mostra"], self.amb())
+                self.assertEqual(codice, 3)
+                self.assertIn("tabella", err)
+                self.assertIn("rimedio:", err)
+                codice, controlli = self.doctor_json(self.amb())
+                self.assertEqual(codice, 1)
+                self.assertEqual(controlli["configurazione"]["esito"], "manca")
+
     def test_doctor_con_gestore_sconosciuto_nel_file_non_lo_esegue(self):
         self.file.write_text('[notion]\npagina_madre = "abc"\n[worktree]\ngestore = "boh"\n', encoding="utf-8")
         codice, controlli = self.doctor_json(self.amb())
