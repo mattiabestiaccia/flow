@@ -42,6 +42,8 @@ Se il token sta in un file cifrato con `sops`, `flow` lo prende da lì quando la
 token_sops = "~/percorso/del/file.sops.yaml"
 ```
 
+Il percorso deve essere assoluto o cominciare con `~/`: un percorso relativo o `~utente/...` non vale.
+
 Che cosa fa `flow`:
 
 - chiede a `sops` quella voce soltanto (`sops decrypt --extract`), e solo per i comandi che parlano con Notion;

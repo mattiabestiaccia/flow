@@ -46,6 +46,7 @@ class TestSegreti(unittest.TestCase):
         self.assertEqual(argomenti, ["sops", "decrypt", "--extract", '["FLOW_NOTION_TOKEN"]', str(self.file)])
         self.assertEqual(altro["env"], {"HOME": "/casa", "PATH": "/usr/bin", "SOPS_AGE_KEY_FILE": "/chiave"})
         self.assertTrue(altro["capture_output"])
+        self.assertNotIn("text", altro)
         self.assertEqual(altro["timeout"], segreti.ATTESA)
 
     def test_ogni_guasto_esce_tre_con_rimedio_e_senza_l_uscita_di_sops(self):
@@ -84,7 +85,21 @@ class TestSegreti(unittest.TestCase):
     def test_la_tilde_si_risolve_sulla_home_dell_ambiente(self):
         self.assertEqual(segreti.percorso("~/x/y.yaml", {"HOME": "/casa"}), Path("/casa/x/y.yaml"))
         self.assertEqual(segreti.percorso("/a/b.yaml", {"HOME": "/casa"}), Path("/a/b.yaml"))
-        self.assertIsNone(segreti.percorso("  ", {"HOME": "/casa"}))
+        self.assertEqual(segreti.percorso("~/x", {"HOME": "/casa", "ALTRO": "1"}), Path("/casa/x"))
+        for no in ("  ", "relativo/x.yaml", "~altro/x.yaml", "~"):
+            self.assertIsNone(segreti.percorso(no, {"HOME": "/casa"}), no)
+        self.assertIsNone(segreti.percorso("~/x", {}))
+
+    def test_un_percorso_non_assoluto_non_e_una_fonte(self):
+        for no in ("relativo.yaml", "~altro/agenti.sops.yaml"):
+            self.assertEqual(config.carica(self.amb(FLOW_NOTION_TOKEN_SOPS=no)).token_notion_fonte, "", no)
+
+    def test_uscita_di_sops_a_byte_e_non_testo(self):
+        self.assertEqual(segreti.leggi_token(self.file, {"PATH": "/usr/bin"}, Sops(uscita=(SEGRETO + "\n").encode())), SEGRETO)
+        for sops in (Sops(uscita=b"\xff\xfe"), Sops(eccezione=UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x")), Sops(eccezione=subprocess.SubprocessError("x"))):
+            with self.assertRaises(ErroreFlow) as c:
+                segreti.leggi_token(self.file, {"PATH": "/usr/bin"}, sops)
+            self.assertEqual(c.exception.codice, PRECONDIZIONE)
 
     def test_config_mostra_dice_da_dove_viene_e_non_decifra(self):
         codice, out, err = lancia(["config", "mostra"], self.amb(FLOW_NOTION_TOKEN_SOPS=str(self.file)))

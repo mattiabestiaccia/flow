@@ -54,7 +54,7 @@ class Configurazione:
         file = self["notion.token_sops"].strip()
         if not file:
             return f"variabile {VARIABILE_TOKEN} assente", "lo crea Mattia: docs/notion-token.md"
-        return f"variabile {VARIABILE_TOKEN} assente e il file sops {file} non c'e' o non ha la voce {VARIABILE_TOKEN}: a inizio riga", segreti.RIMEDIO
+        return f"variabile {VARIABILE_TOKEN} assente e il file sops {file} non c'e' o non ha la voce {VARIABILE_TOKEN}: a inizio riga (notion.token_sops vuole un percorso assoluto o che comincia con ~/)", segreti.RIMEDIO
 
     def come_dati(self) -> dict:
         return {
