@@ -140,6 +140,26 @@ class TestSegreti(unittest.TestCase):
         self.assertIn(str(self.file), err)
         self.assertIn("Dal file dei segreti", err)
 
+    def test_il_percorso_con_nul_rende_il_token_assente(self):
+        file_config = Path(self.tmp.name) / "config.toml"
+        file_config.write_text('[notion]\ntoken_sops = "/x\\u0000y"\npagina_madre = "abc"\n', encoding="utf-8")
+        ambiente = self.amb(FLOW_CONFIG=str(file_config), PATH=self.tmp.name)
+
+        codice, out, err = lancia(["config", "mostra", "--json"], ambiente)
+        self.assertEqual(codice, 0, err)
+        self.assertEqual(json.loads(out)["token_notion"], "assente")
+
+        codice, out, err = lancia(["doctor", "--json"], ambiente)
+        self.assertEqual(codice, 1, err)
+        controlli = {c["nome"]: c for c in json.loads(out)["controlli"]}
+        self.assertEqual(controlli["configurazione"]["esito"], "ok")
+        self.assertEqual(controlli["token di Notion"]["esito"], "manca")
+
+        codice, _, err = lancia(["stato"], ambiente)
+        self.assertEqual(codice, PRECONDIZIONE)
+        self.assertIn("manca il token di Notion", err)
+        self.assertIn("Dal file dei segreti", err)
+
 
 if __name__ == "__main__":
     unittest.main()

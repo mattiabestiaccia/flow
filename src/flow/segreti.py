@@ -37,7 +37,7 @@ def nomina_la_voce(file: Path) -> bool:
     try:
         with open(file, encoding="utf-8", errors="replace") as f:
             return any(riga.startswith(VOCE + ":") for riga in f)
-    except OSError:
+    except (OSError, ValueError):
         return False
 
 
