@@ -1,4 +1,4 @@
-# Disegno di filiera
+# Disegno di flow
 
 Scritto il 19 dicembre 2026 dalla sessione M244 (Claude di meta), su mandato di Mattia nella sessione M212.
 Fonte delle parole di Mattia: `~/vibes/brainstorming/strumento-revisione-fork/vibe.md`, sezione «Allargamento: il metodo di lavoro».
@@ -14,7 +14,7 @@ Ogni voce porta una sigla:
 - **[M]** Vale per ogni famiglia di agenti (Claude, Codex, Pi, Antigravity) e per app desktop e CLI.
 - **[M]** Ha comandi di diagnostica e un `-h` che spiega il contenuto.
 - **[M]** Ha una modalità che produce artefatti HTML, su richiesta.
-- **[P]** Il nome `filiera` è provvisorio, scelto dalla sessione M244.
+- **[M]** Lo strumento si chiama `flow`, in `~/Projects/flow`; il repository nasce pubblico (19 dicembre 2026).
 - **[P]** La CLI tiene stato e passaggi di fase. Le skill `vibe` e `aim` restano per la conversazione e chiamano la CLI nei punti di registrazione.
 - **[P]** La CLI non parla mai con Mattia e non fa domande: quando l'uscita non è un terminale non c'è nessuna interazione.
 
@@ -34,7 +34,7 @@ Ogni voce porta una sigla:
 | `no-mistake` **[M]** | Revisione; si alterna con `implement` fino alla richiesta di unione | Corsa del gate, richiesta di unione | GitHub |
 
 - **[M]** Ogni repository di lavoro ha `main` (stabile) e `develop`. I rami di lavoro si staccano da `develop`.
-- **[P]** Una richiesta di unione di un ramo di lavoro punta a `develop`. Il passaggio `develop` → `main` è un gesto a parte (`filiera rilascia`, non ancora disegnato): è una delle domande aperte di Mattia nel vibe.
+- **[P]** Una richiesta di unione di un ramo di lavoro punta a `develop`. Il passaggio `develop` → `main` è un gesto a parte (`flow rilascia`, non ancora disegnato): è una delle domande aperte di Mattia nel vibe.
 
 ## 3. Oggetti
 
@@ -47,7 +47,7 @@ Ogni voce porta una sigla:
 ### Vibe
 
 - **[M]** Due documenti: `vibe.md` e `reference.md`.
-- **[P]** Sono due pagine figlie della riga del lavoro, con questi titoli. L'agente le scrive in locale mentre conduce, poi `filiera vibe registra` le carica. La copia locale si può cancellare: la CLI le riscarica con `filiera vibe leggi`.
+- **[P]** Sono due pagine figlie della riga del lavoro, con questi titoli. L'agente le scrive in locale mentre conduce, poi `flow vibe registra` le carica. La copia locale si può cancellare: la CLI le riscarica con `flow vibe leggi`.
 
 ### Aim
 
@@ -60,31 +60,31 @@ Ogni voce porta una sigla:
 - **[M]** L'intento di un pezzo di lavoro è il testo della issue, che apre `aim` (M212-S36).
 - **[M]** Per il gate il testo viene scaricato, consumato e non tenuto in locale.
 - **[P]** Forma del testo, presa da «Come scrivere l'intent» di `tools/pr-revisione/README.md` di agents-kit: `## Richiesta`, `## Scelte di disegno`, `## Perimetro`, `## Prova`. Niente tabelle.
-- **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- filiera lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
-- **[P]** Etichetta `filiera` su ogni issue aperta dalla CLI.
+- **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- flow lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
+- **[P]** Etichetta `flow` su ogni issue aperta dalla CLI.
 - **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
 
 ## 4. Sottocomandi
 
-Forma generale: `filiera <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
+Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 
 | Comando | Che cosa fa | Tocca l'esterno |
 |---|---|---|
-| `filiera -h`, `filiera <fase> -h` | Aiuto con il contenuto del metodo e due o tre esempi **[M]** | no |
-| `filiera doctor` | Diagnostica: ambiente e cose rimaste a metà **[M]** | no, sola lettura |
-| `filiera config mostra` | Configurazione risolta e da dove viene ogni valore **[P]** | no |
-| `filiera stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
-| `filiera vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
-| `filiera vibe registra <id> --vibe f --reference f` | Carica o sostituisce le due pagine **[P]** | Notion |
-| `filiera vibe leggi <id>` | Scarica le due pagine in Markdown **[P]** | no, sola lettura |
-| `filiera aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim` **[P]** | Notion |
-| `filiera aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
-| `filiera implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
-| `filiera implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
-| `filiera no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
-| `filiera no-mistake stato` | Stato della corsa del ramo **[P]** | no |
-| `filiera artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
-| `filiera notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
+| `flow -h`, `flow <fase> -h` | Aiuto con il contenuto del metodo e due o tre esempi **[M]** | no |
+| `flow doctor` | Diagnostica: ambiente e cose rimaste a metà **[M]** | no, sola lettura |
+| `flow config mostra` | Configurazione risolta e da dove viene ogni valore **[P]** | no |
+| `flow stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
+| `flow vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
+| `flow vibe registra <id> --vibe f --reference f` | Carica o sostituisce le due pagine **[P]** | Notion |
+| `flow vibe leggi <id>` | Scarica le due pagine in Markdown **[P]** | no, sola lettura |
+| `flow aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim` **[P]** | Notion |
+| `flow aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
+| `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
+| `flow implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
+| `flow no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
+| `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
+| `flow artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
+| `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
 
 - **[P]** Ogni comando che tocca l'esterno lo dichiara nel suo `-h` (riga «Tocca:»).
 - **[P]** `--a-vuoto` su ogni comando che scrive: stampa i passi senza eseguirli.
@@ -172,7 +172,7 @@ Lavori (pagina madre, condivisa con il collegamento)
 | Primitiva | Uso |
 |---|---|
 | Issue | L'intento di un'onda. La apre `aim issue`, la chiude `implement chiudi` |
-| Etichetta `filiera` | Riconosce le issue del metodo |
+| Etichetta `flow` | Riconosce le issue del metodo |
 | Commento sulla issue | Ogni evento: presa in carico (agente, sessione, ramo), corsa del gate, esito |
 | Ramo | `<N>-<slug>`, staccato da `develop`: il numero della issue lega ramo e intento |
 | Richiesta di unione | Verso `develop`; la apre il gate. Nel testo: «Intento: #N» |
@@ -181,7 +181,7 @@ Lavori (pagina madre, condivisa con il collegamento)
 ## 8. Diagnostica
 
 - **[M]** La CLI ha comandi di diagnostica.
-- **[P]** Un comando solo, `filiera doctor`, in sola lettura, con due parti. Esce 1 se trova qualcosa.
+- **[P]** Un comando solo, `flow doctor`, in sola lettura, con due parti. Esce 1 se trova qualcosa.
 
 ### Ambiente
 
@@ -192,7 +192,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 | Controllo | Che cosa trova | Rimedio che propone |
 |---|---|---|
 | Fase indietro | Riga in `aim` con un ramo e un commento «preso da» | rilanciare `implement prendi` |
-| Issue orfana | Issue con etichetta `filiera` senza riga di Notion che la cita | `filiera aim issue` uguale, che la lega |
+| Issue orfana | Issue con etichetta `flow` senza riga di Notion che la cita | `flow aim issue` uguale, che la lega |
 | Riga senza documenti | Lavoro in `aim` o oltre senza `vibe.md` o `aim.md` | `vibe registra`, `aim registra` |
 | Unito non pulito | Richiesta di unione unita con issue aperta, ramo o worktree ancora presenti | `implement chiudi` |
 | Worktree abbandonato | Worktree senza ramo vivo o senza issue aperta | rilascio dal gestore |
@@ -206,7 +206,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 ## 9. Artefatti HTML
 
 - **[M]** La CLI ha una modalità che produce rappresentazioni delle sue cose negli artefatti, su richiesta.
-- **[P]** `filiera artefatto <che-cosa>` stampa una pagina HTML autonoma (un file, nessuna risorsa esterna) su stdout o in `--out`.
+- **[P]** `flow artefatto <che-cosa>` stampa una pagina HTML autonoma (un file, nessuna risorsa esterna) su stdout o in `--out`.
 - **[P]** La CLI non pubblica: la pubblicazione dipende dalla famiglia. Claude pubblica un artefatto, gli altri aprono il file nel browser degli agenti.
 - **[P]** Soggetti previsti: `quadro` (tutti i lavori per fase), `lavoro <id>` (un lavoro con documenti, issue e corse), `doctor` (la diagnostica come pagina).
 - **[P]** La veste grafica passa da Impeccable quando si disegna il primo artefatto vero (regola `frontend-impeccable`).
@@ -231,7 +231,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 
 - **[M]** Domanda di Mattia: usare gli agganci (hook) per non perdere passaggi.
 - **[P]** Sì, ma pochi, e solo per **ricordare**: chi registra resta la CLI. Un aggancio che scrive su Notion o GitHub da solo sarebbe un secondo attore da tenere coerente.
-- **[P]** Il contenuto lo dà la CLI (`filiera doctor --breve`); l'installazione la decide il corredo, per ogni famiglia. Questo progetto contiene solo bozze, in `bozze/`.
+- **[P]** Il contenuto lo dà la CLI (`flow doctor --breve`); l'installazione la decide il corredo, per ogni famiglia. Questo progetto contiene solo bozze, in `bozze/`.
 
 | Momento | Che cosa farebbe | Perché |
 |---|---|---|
@@ -245,9 +245,9 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 
 ## 12. Configurazione
 
-- **[P]** File: `~/.config/filiera/config.toml`. Contiene solo dati non segreti.
-- **[P]** Il token di Notion si legge **solo** dalla variabile d'ambiente `FILIERA_NOTION_TOKEN`. La CLI non lo scrive, non lo stampa e non lo mette in nessun file.
-- **[P]** Ogni valore del file si può sostituire con una variabile `FILIERA_…`. `filiera config mostra` dice da dove viene ogni valore.
+- **[P]** File: `~/.config/flow/config.toml`. Contiene solo dati non segreti. Il percorso si risolve in quest'ordine: la variabile `FLOW_CONFIG`, se c'è; poi `$XDG_CONFIG_HOME/flow/config.toml`, se `XDG_CONFIG_HOME` c'è; infine `~/.config/flow/config.toml`. `flow config mostra` stampa il percorso scelto.
+- **[P]** Il token di Notion si legge **solo** dalla variabile d'ambiente `FLOW_NOTION_TOKEN`. La CLI non lo scrive, non lo stampa e non lo mette in nessun file.
+- **[P]** Ogni valore del file si può sostituire con una variabile `FLOW_…`. `flow config mostra` dice da dove viene ogni valore.
 
 ```toml
 [notion]
@@ -264,7 +264,7 @@ gestore = "treehouse" # oppure "git"
 
 ## 13. Identità di chi chiama
 
-- **[P]** Famiglia e sessione servono per i campi Agente e Sessione e per i commenti. Si leggono da `FILIERA_AGENTE` e `FILIERA_SESSIONE`, oppure da `--agente` e `--sessione`.
+- **[P]** Famiglia e sessione servono per i campi Agente e Sessione e per i commenti. Si leggono da `FLOW_AGENTE` e `FLOW_SESSIONE`, oppure da `--agente` e `--sessione`.
 - **[P]** Se mancano, la famiglia si riconosce dall'ambiente come fa `atelier-ai`; la sessione resta vuota e il comando lo dice.
 
 ## 14. Linguaggio e dipendenze
