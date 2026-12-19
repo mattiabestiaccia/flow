@@ -45,7 +45,7 @@ Alla scadenza Notion rifiuta il token e flow dice «Notion rifiuta il token».
 1. In «Developer connections» apri il collegamento `flow`, rigenera il token e scegli di nuovo la scadenza.
 2. Sostituisci il token nel tuo gestore dei segreti e in `FLOW_NOTION_TOKEN`.
 3. Aggiorna la scadenza nella voce dell'elenco dei token dei servizi (mai il valore).
-4. Verifica con una chiamata vera: `bin/flow notion prepara --a-vuoto` legge da Notion e non scrive nulla.
+4. Verifica con una chiamata vera: `bin/flow stato` legge la tabella «Lavori» da Notion e non scrive nulla.
    `bin/flow doctor` non basta: dice «presente» anche con un token scaduto.
 
 ## Per annullare
