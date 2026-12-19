@@ -83,7 +83,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
 | `flow implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
 | `flow implement lascia <o/n>#<N>` | Restituisce una presa su cui non c'è lavoro **[P]** | GitHub, Notion, disco |
-| `flow no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
+| `flow no-mistake lancia [--riprendi]` | Dal worktree: scarica l'intento dalla issue del ramo, lancia `no-mistakes axi run` con `develop` come base, cancella la copia **[M]**. Uscita e codice sono quelli del gate. Mai `--yes`, nessuna opzione inoltrata **[P]** | GitHub, gate, Notion |
 | `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
 | `flow artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
 | `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
