@@ -83,7 +83,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
 | `flow implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
 | `flow implement lascia <o/n>#<N>` | Restituisce una presa su cui non c'è lavoro **[P]** | GitHub, Notion, disco |
-| `flow no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
+| `flow no-mistake lancia` | Dal worktree: scarica l'intento dalla issue del ramo, lancia `no-mistakes axi run` con `develop` come base, cancella la copia **[M]**. Uscita e codice sono quelli del gate. Mai `--yes`, nessuna opzione inoltrata **[P]** | GitHub, gate, Notion |
 | `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
 | `flow artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
 | `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
@@ -121,7 +121,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | nulla → `vibe` | `vibe apri` | riga del lavoro |
 | `vibe` → `aim` | `aim registra` | pagina `aim.md`; fase |
 | `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree (se il ramo esiste già, qui o su origin, si riprende quello, sempre con un worktree del gestore); commento «presa» sulla issue; campi Sessione e Agente; fase |
-| `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; commento con l'id della corsa; fase |
+| `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; fase |
 | `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
 | `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; worktree; ramo locale; ramo remoto; campi PR e Sessione; fase |
 | presa → nulla | `implement lascia` | worktree; ramo locale (solo se senza commit); commento «lasciata»; campo Sessione |

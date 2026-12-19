@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-from flow import __version__, config, diagnostica, fasi, implement, worktree
+from flow import __version__, config, diagnostica, fasi, gate, implement, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
@@ -38,6 +38,7 @@ esempi:
   flow aim registra pannello-pr --aim aim.md
   flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1" --intento intento.md
   flow implement prendi mattiabestiaccia/brudr#12 --sessione M244
+  flow no-mistake lancia                        dal worktree: intento dalla issue, poi il gate
   flow implement chiudi mattiabestiaccia/brudr#12
   flow doctor --repo mattiabestiaccia/brudr     anche i rami e le issue rimasti a meta'
 
@@ -53,7 +54,6 @@ Disegno: docs/disegno.md
 
 # fase -> (onda, issue, riga «Tocca», gesti previsti)
 FASI = {
-    "no-mistake": (4, 4, "GitHub, gate no-mistakes", ["lancia", "stato"]),
     "artefatto": (5, 5, "nulla (stampa HTML)", ["quadro", "lavoro <id>", "doctor"]),
 }
 
@@ -201,6 +201,20 @@ def _fasi_notion(sub, comune, forma) -> None:
         g.add_argument("riferimento", metavar="<owner/nome>#<N>", help="la issue-intento")
         g.add_argument("--cartella", metavar="DIR", help="clone locale (predefinito: cartella corrente, poi ~/Projects/<nome>)")
 
+    nm = sub.add_parser(
+        "no-mistake",
+        parents=[comune],
+        formatter_class=forma,
+        help="revisione con il gate no-mistakes",
+        description="Fase no-mistake: involucro minimo del gate no-mistakes installato. Dal worktree del lavoro\nscarica l'intento dalla issue del ramo, lo passa al gate e cancella la copia.\nL'uscita e il codice di uscita sono quelli di no-mistakes, tali e quali.\nNon passa mai --yes: le domande del revisore restano a Mattia.\nTocca: GitHub (il gate invia il ramo e apre la richiesta di unione), Notion (fase).",
+        epilog="esempi:\n  flow no-mistake lancia\n  flow no-mistake stato --cartella ~/Projects/brudr-worktrees/12-pannello",
+    )
+    nms = nm.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
+    g = nms.add_parser("lancia", parents=[comune], help="intento dalla issue, corsa del gate, copia cancellata")
+    g.add_argument("--cartella", metavar="DIR", help="worktree del lavoro (predefinito: cartella corrente)")
+    g = nms.add_parser("stato", parents=[comune], help="stato della corsa del ramo")
+    g.add_argument("--cartella", metavar="DIR", help="worktree del lavoro (predefinito: cartella corrente)")
+
     st = sub.add_parser(
         "stato",
         parents=[comune],
@@ -301,6 +315,15 @@ def _implement(args, come_json: bool, servizi: dict) -> int:
     return OK
 
 
+def _no_mistake(args, servizi: dict) -> int:
+    gesto = _gesto(args, ("lancia", "stato"))
+    altro = {"gate": servizi["gate"]} if "gate" in servizi else {}
+    if gesto == "stato":
+        return gate.stato(args.cartella, **altro)
+    cfg = config.carica()
+    return gate.lancia(_notion(servizi), servizi.get("github") or GitHub(), args.cartella, cfg["github.ramo_base"], cfg["github.autori"], **altro)
+
+
 def _doctor(args, come_json: bool, servizi: dict) -> int:
     cfg, errore = config.risolvi()
     esiti = diagnostica.controlli_ambiente(cfg, errore_config=errore)
@@ -360,6 +383,8 @@ def main(argv: list[str] | None = None, servizi: dict | None = None) -> int:
             return _doctor(args, come_json, servizi or {})
         if args.comando == "config":
             return _config(args, come_json)
+        if args.comando == "no-mistake":
+            return _no_mistake(args, servizi or {})
         if args.comando == "implement":
             return _implement(args, come_json, servizi or {})
         if args.comando in ("vibe", "aim", "stato", "notion"):
