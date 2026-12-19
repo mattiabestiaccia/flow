@@ -1,0 +1,16 @@
+# Il repository ha una CI: .github/workflows/prove-linux.yml. Il passo CI del gate aspetta il suo esito.
+# Politica di Mattia del 27 novembre 2026 (B24-S25), regola autorita-no-mistakes del corredo.
+no_ci: false
+
+# I rami di lavoro si staccano da develop e la richiesta di unione punta a develop
+# (Mattia, 19 dicembre 2026, sessione M212: main stabile, develop, rami di lavoro da develop).
+pr:
+  base_branch: develop
+
+# Prova locale del gate: la stessa della CI.
+commands:
+  test: "python3 -m unittest discover -s tests -t ."
+
+# Il revisore del gate puo' fare domande mentre rilegge (Mattia, 16 dicembre 2026, M161-S55, M161-S59, M161-S65).
+review:
+  conversation: true

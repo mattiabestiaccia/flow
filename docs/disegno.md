@@ -1,0 +1,295 @@
+# Disegno di filiera
+
+Scritto il 19 dicembre 2026 dalla sessione M244 (Claude di meta), su mandato di Mattia nella sessione M212.
+Fonte delle parole di Mattia: `~/vibes/brainstorming/strumento-revisione-fork/vibe.md`, sezione «Allargamento: il metodo di lavoro».
+
+Ogni voce porta una sigla:
+
+- **[M]** decisione o parola di Mattia, con il codice quando c'è;
+- **[P]** proposta di questa sessione, non confermata: vale come punto di partenza e si cambia senza cerimonie.
+
+## 1. Che cos'è
+
+- **[M]** Una CLI sola per il metodo di lavoro in quattro fasi: `vibe` → `aim` → `implement` ⇄ `no-mistake`, fino alla richiesta di unione.
+- **[M]** Vale per ogni famiglia di agenti (Claude, Codex, Pi, Antigravity) e per app desktop e CLI.
+- **[M]** Ha comandi di diagnostica e un `-h` che spiega il contenuto.
+- **[M]** Ha una modalità che produce artefatti HTML, su richiesta.
+- **[P]** Il nome `filiera` è provvisorio, scelto dalla sessione M244.
+- **[P]** La CLI tiene stato e passaggi di fase. Le skill `vibe` e `aim` restano per la conversazione e chiamano la CLI nei punti di registrazione.
+- **[P]** La CLI non parla mai con Mattia e non fa domande: quando l'uscita non è un terminale non c'è nessuna interazione.
+
+### Che cosa non è
+
+- **[M]** Non è un nuovo sistema di tracciamento: i sistemi sono due, Notion e GitHub. Niente backlog locale, niente GitHub Projects per ora.
+- **[M]** Non decide le regole della revisione: quelle sono del fork di no-mistakes, ancora in discussione fra Mattia e M212.
+- **[P]** Non sostituisce oggi `atelier-ai`, `tasks-axi` e le skill vive: il passaggio lo decide Mattia. Fino ad allora i due mondi convivono.
+
+## 2. Le quattro fasi
+
+| Fase | Che cosa succede | Che cosa lascia | Dove resta |
+|---|---|---|---|
+| `vibe` **[M]** | Brainstorming con Mattia | `vibe.md` (distillato, l'attuale `report.md`) e `reference.md` (versione estesa, con i cambi di direzione) | Notion |
+| `aim` **[M]** | Struttura del lavoro: condizioni di riuscita, budget, vincoli, onde, sequenza e parallelo a grandi linee | `aim.md`; una issue-intento per ogni pezzo di lavoro (M212-S36) | Notion; GitHub |
+| `implement` **[M]** | Un agente prende in carico, fa poche domande, poi parte. Strategia secondo il tipo di sessione; per ora sessioni di meta con sessioni annidate e subagenti | Ramo, worktree, commit, commenti sulla issue | GitHub |
+| `no-mistake` **[M]** | Revisione; si alterna con `implement` fino alla richiesta di unione | Corsa del gate, richiesta di unione | GitHub |
+
+- **[M]** Ogni repository di lavoro ha `main` (stabile) e `develop`. I rami di lavoro si staccano da `develop`.
+- **[P]** Una richiesta di unione di un ramo di lavoro punta a `develop`. Il passaggio `develop` → `main` è un gesto a parte (`filiera rilascia`, non ancora disegnato): è una delle domande aperte di Mattia nel vibe.
+
+## 3. Oggetti
+
+### Lavoro
+
+- **[P]** È l'unità che attraversa le fasi. Ha un id corto (`minuscole-con-trattini`), unico nella tabella «Lavori».
+- **[P]** È una riga della tabella «Lavori» di Notion. Vive sopra i repository: può toccarne zero, uno o più.
+- **[P]** La riga è l'unica fonte dello stato di fase. GitHub è la fonte dello stato dentro un repository.
+
+### Vibe
+
+- **[M]** Due documenti: `vibe.md` e `reference.md`.
+- **[P]** Sono due pagine figlie della riga del lavoro, con questi titoli. L'agente le scrive in locale mentre conduce, poi `filiera vibe registra` le carica. La copia locale si può cancellare: la CLI le riscarica con `filiera vibe leggi`.
+
+### Aim
+
+- **[M]** Un documento: `aim.md`.
+- **[P]** È una pagina figlia della riga del lavoro. Contiene: fatto quando, prova, vincoli, budget, onde, che cosa va in sequenza e che cosa in parallelo.
+- **[P]** Ogni onda che tocca un repository GitHub diventa una issue-intento.
+
+### Issue-intento
+
+- **[M]** L'intento di un pezzo di lavoro è il testo della issue, che apre `aim` (M212-S36).
+- **[M]** Per il gate il testo viene scaricato, consumato e non tenuto in locale.
+- **[P]** Forma del testo, presa da «Come scrivere l'intent» di `tools/pr-revisione/README.md` di agents-kit: `## Richiesta`, `## Scelte di disegno`, `## Perimetro`, `## Prova`. Niente tabelle.
+- **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- filiera lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
+- **[P]** Etichetta `filiera` su ogni issue aperta dalla CLI.
+- **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
+
+## 4. Sottocomandi
+
+Forma generale: `filiera <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
+
+| Comando | Che cosa fa | Tocca l'esterno |
+|---|---|---|
+| `filiera -h`, `filiera <fase> -h` | Aiuto con il contenuto del metodo e due o tre esempi **[M]** | no |
+| `filiera doctor` | Diagnostica: ambiente e cose rimaste a metà **[M]** | no, sola lettura |
+| `filiera config mostra` | Configurazione risolta e da dove viene ogni valore **[P]** | no |
+| `filiera stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
+| `filiera vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
+| `filiera vibe registra <id> --vibe f --reference f` | Carica o sostituisce le due pagine **[P]** | Notion |
+| `filiera vibe leggi <id>` | Scarica le due pagine in Markdown **[P]** | no, sola lettura |
+| `filiera aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim` **[P]** | Notion |
+| `filiera aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
+| `filiera implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
+| `filiera implement chiudi <o/n>#<N>` | Dopo l'unione: chiude la issue, cancella ramo locale e remoto, rilascia il worktree **[M]** la pulizia, **[P]** il gesto | GitHub, Notion, disco |
+| `filiera no-mistake lancia` | Scarica l'intento dalla issue, lancia `no-mistakes`, cancella la copia **[M]** | GitHub, gate |
+| `filiera no-mistake stato` | Stato della corsa del ramo **[P]** | no |
+| `filiera artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
+| `filiera notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
+
+- **[P]** Ogni comando che tocca l'esterno lo dichiara nel suo `-h` (riga «Tocca:»).
+- **[P]** `--a-vuoto` su ogni comando che scrive: stampa i passi senza eseguirli.
+
+### Uscita
+
+- **[P]** Testo breve di default; `--json` per dati strutturati. Gli errori vanno su stderr con due righe: `errore:` (la causa) e `rimedio:` (il comando che lo risolve).
+- **[P]** Le liste dicono «N di M», hanno un limite predefinito di 20 e `--limit` o `--full`. Una lista vuota lo dice.
+
+| Codice | Significato |
+|---|---|
+| 0 | Fatto, oppure già fatto e nulla è cambiato |
+| 1 | `doctor` ha trovato qualcosa da sistemare |
+| 2 | Uso sbagliato: argomento o opzione sconosciuti, con i valori validi |
+| 3 | Manca una precondizione: configurazione, token, strumento, fase sbagliata |
+| 4 | Conflitto: il lavoro è già preso da un'altra sessione |
+| 5 | Un servizio esterno ha risposto con un errore |
+
+## 5. Passaggi di fase atomici
+
+- **[M]** Nessuna fase deve restare non registrata; nessun agente deve perdere un pezzo per strada.
+- **[P]** Un passaggio di fase è **un comando solo**. L'agente non compone mai da sé più scritture.
+- **[P]** Un comando non può essere atomico fra Notion, GitHub e disco. Lo rendiamo **riprendibile**:
+  1. prima controlla tutte le precondizioni, in sola lettura; se una manca non scrive nulla;
+  2. poi scrive in un ordine fisso, e ogni scrittura prima cerca se è già fatta (issue per riga nascosta, ramo per nome, pagina per titolo);
+  3. l'ultima scrittura è sempre il campo «Fase» della riga di Notion;
+  4. se il comando muore a metà, rilanciarlo uguale lo completa; `doctor` vede il passaggio a metà perché «Fase» è rimasta indietro rispetto ai fatti.
+- **[P]** Nessuno stato locale: ciò che serve per riprendere si rilegge da Notion, GitHub e git.
+
+| Passaggio | Comando | Ordine delle scritture |
+|---|---|---|
+| nulla → `vibe` | `vibe apri` | riga del lavoro |
+| `vibe` → `aim` | `aim registra` | pagina `aim.md`; fase |
+| `aim` → `implement` | `implement prendi` | ramo remoto da `develop`; worktree; commento «preso da» sulla issue; campi Ramo e Sessione; fase |
+| `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; commento con l'id della corsa; fase |
+| `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
+| `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; ramo remoto; ramo locale; worktree; campi PR; fase |
+
+- **[P]** La prova d'unione è quella della regola `pulizia-rami-uniti`: antenato di `develop`, oppure richiesta di unione che risulta unita. Senza prova `chiudi` non cancella nulla ed esce 3.
+- **[P]** Una issue non si chiude da sola quando la richiesta di unione entra in `develop`: GitHub chiude con «Closes #N» solo sul ramo predefinito. Per questo la chiude `implement chiudi`.
+
+## 6. Notion
+
+- **[M]** Notion è il luogo di `vibe` e `aim`. L'accesso degli agenti è autonomo e coerente, senza interpellare Mattia.
+- **[M]** Fatto verificato (Context7 `/websites/developers_notion_guides`): un collegamento interno vede solo le pagine condivise con lui e le loro figlie. Una pagina si scarica con `GET /v1/pages/{id}/markdown`.
+- **[P]** Una sola pagina madre, «Lavori», condivisa con il collegamento. Tutto ciò che la CLI scrive sta lì sotto: così l'accesso è limitato senza dover aprire tutto il Notion.
+- **[P]** La CLI parla con l'API di Notion direttamente, con il token letto dall'ambiente. Così funziona uguale in ogni famiglia di agenti; il connettore di Claude resta un comodo, non la strada.
+
+### Struttura
+
+```text
+Lavori (pagina madre, condivisa con il collegamento)
+└── Lavori (tabella)
+    └── <riga del lavoro>
+        ├── vibe.md       (pagina)
+        ├── reference.md  (pagina)
+        └── aim.md        (pagina)
+```
+
+### Tabella «Lavori» [P]
+
+| Proprietà | Tipo | Contenuto |
+|---|---|---|
+| Nome | titolo | Titolo leggibile del lavoro |
+| Id | testo | Id corto, unico: è la chiave che usa la CLI |
+| Fase | selezione | `vibe`, `aim`, `implement`, `no-mistake`, `unito`, `chiuso`, `scartato` |
+| Attesa | selezione | `nessuna`, `Mattia`, `quota`, `altro lavoro` |
+| Repository | testo | `owner/nome`, separati da virgola; vuoto se il lavoro non ha un remoto |
+| Issue | testo | Indirizzi delle issue-intento, una per riga |
+| PR | testo | Indirizzi delle richieste di unione |
+| Agente | selezione | `claude`, `codex`, `pi`, `antigravity` |
+| Sessione | testo | Sigla della sessione che ha il lavoro (per esempio `M244`) |
+| Aperto | data | Giorno di `vibe apri` |
+| Cambiato | data | Ultimo passaggio di fase |
+
+- **[P]** Issue e PR sono testo e non relazioni: la fonte resta GitHub, in Notion c'è solo il rimando.
+- **[P]** Versione dell'API: `2026-03-11`, con Markdown `v2`. Chiamate usate: crea pagina, aggiorna proprietà, interroga la sorgente dati, leggi e scrivi Markdown.
+- **Da verificare con il token vero:** la creazione di una pagina con contenuto Markdown in una sola chiamata, e la sostituzione completa del contenuto. Fino ad allora le prove usano un Notion finto in memoria.
+
+## 7. GitHub
+
+- **[M]** Issue, richieste di unione e commenti tengono traccia di implementazione e revisione dentro un repository.
+- **[P]** La CLI usa `gh`, già installato e già autenticato: non tocca token.
+
+| Primitiva | Uso |
+|---|---|
+| Issue | L'intento di un'onda. La apre `aim issue`, la chiude `implement chiudi` |
+| Etichetta `filiera` | Riconosce le issue del metodo |
+| Commento sulla issue | Ogni evento: presa in carico (agente, sessione, ramo), corsa del gate, esito |
+| Ramo | `<N>-<slug>`, staccato da `develop`: il numero della issue lega ramo e intento |
+| Richiesta di unione | Verso `develop`; la apre il gate. Nel testo: «Intento: #N» |
+| Sotto-issue | **[P]**, più avanti: un lavoro con più onde nello stesso repository ha una issue madre |
+
+## 8. Diagnostica
+
+- **[M]** La CLI ha comandi di diagnostica.
+- **[P]** Un comando solo, `filiera doctor`, in sola lettura, con due parti. Esce 1 se trova qualcosa.
+
+### Ambiente
+
+Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktree, file di configurazione, token di Notion (presente o assente, mai il valore), pagina madre raggiungibile.
+
+### Rimasti a metà
+
+| Controllo | Che cosa trova | Rimedio che propone |
+|---|---|---|
+| Fase indietro | Riga in `aim` con un ramo e un commento «preso da» | rilanciare `implement prendi` |
+| Issue orfana | Issue con etichetta `filiera` senza riga di Notion che la cita | `filiera aim issue` uguale, che la lega |
+| Riga senza documenti | Lavoro in `aim` o oltre senza `vibe.md` o `aim.md` | `vibe registra`, `aim registra` |
+| Unito non pulito | Richiesta di unione unita con issue aperta, ramo o worktree ancora presenti | `implement chiudi` |
+| Worktree abbandonato | Worktree senza ramo vivo o senza issue aperta | rilascio dal gestore |
+| Ramo senza issue | Ramo `<N>-…` la cui issue non esiste o è chiusa | `implement chiudi`, oppure a Mattia se manca la prova d'unione |
+| Lavoro fermo | Riga in `implement` o `no-mistake` non cambiata da più di sette giorni | solo segnalazione |
+| Intento locale | File di intento rimasto nella cartella temporanea | cancellarlo |
+
+- **[P]** `doctor` non ripara. Dice il comando esatto; chi ripara è il comando di fase, che è riprendibile.
+- **[P]** `doctor --breve` stampa una riga sola quando tutto è a posto: è la forma per un aggancio di avvio.
+
+## 9. Artefatti HTML
+
+- **[M]** La CLI ha una modalità che produce rappresentazioni delle sue cose negli artefatti, su richiesta.
+- **[P]** `filiera artefatto <che-cosa>` stampa una pagina HTML autonoma (un file, nessuna risorsa esterna) su stdout o in `--out`.
+- **[P]** La CLI non pubblica: la pubblicazione dipende dalla famiglia. Claude pubblica un artefatto, gli altri aprono il file nel browser degli agenti.
+- **[P]** Soggetti previsti: `quadro` (tutti i lavori per fase), `lavoro <id>` (un lavoro con documenti, issue e corse), `doctor` (la diagnostica come pagina).
+- **[P]** La veste grafica passa da Impeccable quando si disegna il primo artefatto vero (regola `frontend-impeccable`).
+
+## 10. Worktree
+
+- **[M]** Gestione unica e centralizzata sul computer, valida per ogni agente e app.
+- **[M]** Quale gestore: aperto. `treehouse` è installato (v3.1.8); una ricerca sulle alternative è in corso in M212.
+- **[P]** La CLI parla con un'interfaccia di quattro gesti. Il gestore si sceglie in configurazione (`worktree.gestore`).
+
+| Gesto | Che cosa fa |
+|---|---|
+| `prendi(repository, ramo, base)` | Dà una cartella con il ramo nuovo staccato dalla base; restituisce il percorso |
+| `rilascia(percorso)` | Restituisce o cancella la cartella; rifiuta se ci sono modifiche non registrate |
+| `elenco(repository)` | Cartelle in uso, con ramo e chi le tiene |
+| `integro()` | Dice se il gestore è installato e funziona (per `doctor`) |
+
+- **[P]** Due realizzazioni: `treehouse` (`get --lease -b <ramo> --base develop`, `return <percorso>`) e `git` (`git worktree add` in `~/Projects/<repo>-worktrees/<ramo>`), che serve da riserva e per le prove.
+- **[P]** Cambiare gestore dopo la ricerca è una riga di configurazione più una classe nuova.
+
+## 11. Dove un aggancio aiuterebbe
+
+- **[M]** Domanda di Mattia: usare gli agganci (hook) per non perdere passaggi.
+- **[P]** Sì, ma pochi, e solo per **ricordare**: chi registra resta la CLI. Un aggancio che scrive su Notion o GitHub da solo sarebbe un secondo attore da tenere coerente.
+- **[P]** Il contenuto lo dà la CLI (`filiera doctor --breve`); l'installazione la decide il corredo, per ogni famiglia. Questo progetto contiene solo bozze, in `bozze/`.
+
+| Momento | Che cosa farebbe | Perché |
+|---|---|---|
+| Avvio della sessione | Mostra i lavori della sessione e i rimasti a metà | Sostituisce la lettura del backlog all'avvio |
+| Fine del turno | Avvisa se la sessione ha un lavoro in `implement` con commit non inviati, o un vibe non registrato | È il punto in cui un pezzo si perde |
+| Dopo `git merge` o `gh pr merge` | Ricorda `implement chiudi` | Pulizia dopo l'unione |
+| Prima di `git worktree add` a mano | Ricorda `implement prendi` | Tiene unico il gestore dei worktree |
+
+- **[P]** Le famiglie senza agganci (oggi Pi li fa con un'estensione) ricevono lo stesso testo dalla loro regola di avvio.
+- Gli agganci toccano la configurazione degli agenti: tema delicato, decide e applica Mattia.
+
+## 12. Configurazione
+
+- **[P]** File: `~/.config/filiera/config.toml`. Contiene solo dati non segreti.
+- **[P]** Il token di Notion si legge **solo** dalla variabile d'ambiente `FILIERA_NOTION_TOKEN`. La CLI non lo scrive, non lo stampa e non lo mette in nessun file.
+- **[P]** Ogni valore del file si può sostituire con una variabile `FILIERA_…`. `filiera config mostra` dice da dove viene ogni valore.
+
+```toml
+[notion]
+pagina_madre = ""     # id della pagina «Lavori»
+tabella = ""          # id della sorgente dati; lo scrive a mano chi lancia `notion prepara`
+
+[github]
+owner = "mattiabestiaccia"
+ramo_base = "develop"
+
+[worktree]
+gestore = "treehouse" # oppure "git"
+```
+
+## 13. Identità di chi chiama
+
+- **[P]** Famiglia e sessione servono per i campi Agente e Sessione e per i commenti. Si leggono da `FILIERA_AGENTE` e `FILIERA_SESSIONE`, oppure da `--agente` e `--sessione`.
+- **[P]** Se mancano, la famiglia si riconosce dall'ambiente come fa `atelier-ai`; la sessione resta vuota e il comando lo dice.
+
+## 14. Linguaggio e dipendenze
+
+- **[P]** Python, sola libreria standard: nessuna installazione, nessun lockfile. Serve Python 3.11 o più recente (`tomllib`).
+- **[P]** Prove con `unittest`. Notion, GitHub e worktree hanno ciascuno una realizzazione finta per le prove.
+- Segue la skill `agents-tools`: `--help` esce 0, opzioni sconosciute escono 2, errori con causa e rimedio, liste «N di M», niente interazione, modifiche ripetibili.
+
+## 15. Onde
+
+| Onda | Contenuto | Fatto quando |
+|---|---|---|
+| 1 | Ossatura: `-h`, `doctor` (ambiente), `config mostra`, uscita per agenti, codici | prove verdi, unita in `develop` |
+| 2 | `vibe` e `aim` verso Notion e GitHub, `stato`, `notion prepara` | prove con servizi finti; prova vera quando c'è il token |
+| 3 | `implement`: presa in carico, ramo, worktree, pulizia; `doctor` (rimasti a metà) | prova su un repository temporaneo |
+| 4 | `no-mistake` come involucro minimo di `no-mistakes` installato | intento scaricato e cancellato; corsa lanciata |
+| 5 | `artefatto` | una pagina `quadro` autonoma |
+
+## 16. Aperte
+
+Non decise da nessuno; le più importanti vanno a Mattia quando servono.
+
+1. Quando e come `develop` passa in `main`.
+2. Quale gestore di worktree (ricerca in corso in M212).
+3. Se e quando spegnere `atelier-ai` e `tasks-axi`, e che cosa migrare.
+4. Come le skill `vibe` e `aim` chiamano la CLI: bozze in `bozze/`, da proporre come ramo di agents-kit.
+5. Nome definitivo del comando; la convenzione del corredo vorrebbe un suffisso (`-ai`).
+6. Come ogni famiglia di agenti riceve il token di Notion nel suo ambiente.
