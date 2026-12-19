@@ -128,7 +128,7 @@ def _doctor(args, come_json: bool) -> int:
     try:
         cfg, errore = config.carica(), None
     except ErroreFlow as e:
-        cfg, errore = config.predefinita(), e
+        cfg, errore = config.senza_file(), e
     dati = diagnostica.riepilogo(diagnostica.controlli_ambiente(cfg, errore_config=errore))
     stampa(dati, diagnostica.come_testo(dati, breve=args.breve), come_json)
     return OK if dati["a_posto"] else DA_SISTEMARE

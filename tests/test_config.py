@@ -120,5 +120,24 @@ class Carica(unittest.TestCase):
         with self.subTest("gestore sconosciuto"):
             self.doctor_riporta_la_configurazione_rotta(self.amb(FLOW_WORKTREE_GESTORE="boh"))
 
+    def doctor_json(self, ambiente):
+        codice, out, _ = lancia(["doctor", "--json"], ambiente)
+        return codice, {c["nome"]: c for c in json.loads(out)["controlli"]}
+
+    def test_doctor_con_toml_rotto_usa_ancora_le_variabili_dell_ambiente(self):
+        self.file.write_text("[github\n", encoding="utf-8")
+        codice, controlli = self.doctor_json(self.amb(FLOW_NOTION_PAGINA_MADRE="abc", FLOW_WORKTREE_GESTORE="git"))
+        self.assertEqual(codice, 1)
+        self.assertEqual(controlli["configurazione"]["esito"], "manca")
+        self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
+        self.assertEqual(controlli["worktree"]["esito"], "ok")
+        self.assertIn("git", controlli["worktree"]["dettaglio"])
+
+    def test_doctor_con_gestore_sconosciuto_non_lo_da_per_buono(self):
+        codice, controlli = self.doctor_json(self.amb(FLOW_WORKTREE_GESTORE="boh"))
+        self.assertEqual(codice, 1)
+        self.assertEqual(controlli["worktree"]["esito"], "manca")
+        self.assertIn("boh", controlli["worktree"]["dettaglio"])
+
 if __name__ == "__main__":
     unittest.main()

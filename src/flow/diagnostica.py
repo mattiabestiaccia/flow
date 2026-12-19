@@ -9,7 +9,7 @@ import sys
 from dataclasses import asdict, dataclass
 
 from flow import PYTHON_MINIMO
-from flow.config import VARIABILE_TOKEN, Configurazione
+from flow.config import GESTORI, VARIABILE_TOKEN, Configurazione
 from flow.errori import ErroreFlow
 
 
@@ -60,7 +60,9 @@ def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, 
         esiti.append(Controllo("no-mistakes", "manca", "non trovato nel PATH", "serve alla fase no-mistake; l'installazione la decide Mattia"))
 
     gestore = cfg["worktree.gestore"]
-    if gestore == "git":
+    if gestore not in GESTORI:
+        esiti.append(Controllo("worktree", "manca", f"gestore «{gestore}» non valido: configurazione rotta", f"valori validi: {', '.join(GESTORI)}"))
+    elif gestore == "git":
         esiti.append(Controllo("worktree", "ok", "gestore: git (git worktree)"))
     elif trova(gestore):
         codice, riga = esegue([gestore, "--version"])

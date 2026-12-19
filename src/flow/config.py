@@ -78,6 +78,25 @@ def carica(ambiente: dict | None = None) -> Configurazione:
             "correggi il file, oppure spostalo e rilancia: flow config mostra",
             PRECONDIZIONE,
         ) from e
+    valori = _valori(ambiente, file, dal_file)
+    gestore = valori["worktree.gestore"].valore
+    if gestore not in GESTORI:
+        raise ErroreFlow(
+            f"gestore dei worktree sconosciuto: «{gestore}» (fonte: {valori['worktree.gestore'].fonte})",
+            f"valori validi: {', '.join(GESTORI)}",
+            PRECONDIZIONE,
+        )
+    return Configurazione(file, presente, valori, _token_presente(ambiente))
+
+
+def senza_file(ambiente: dict | None = None) -> Configurazione:
+    """Ambiente e valori predefiniti, senza il file ne' la verifica del gestore: serve a doctor quando la configurazione e' rotta."""
+    ambiente = dict(os.environ) if ambiente is None else ambiente
+    file = percorso_file(ambiente)
+    return Configurazione(file, False, _valori(ambiente, file, {}), _token_presente(ambiente))
+
+
+def _valori(ambiente: dict, file: Path, dal_file: dict) -> dict:
     valori = {}
     for chiave, (sezione, nome, variabile, predefinito) in CHIAVI.items():
         nel_file = dal_file.get(sezione, {}) if isinstance(dal_file.get(sezione, {}), dict) else {}
@@ -94,21 +113,7 @@ def carica(ambiente: dict | None = None) -> Configurazione:
             valori[chiave] = Valore(grezzo, "file")
         else:
             valori[chiave] = Valore(predefinito, "predefinito")
-    gestore = valori["worktree.gestore"].valore
-    if gestore not in GESTORI:
-        raise ErroreFlow(
-            f"gestore dei worktree sconosciuto: «{gestore}» (fonte: {valori['worktree.gestore'].fonte})",
-            f"valori validi: {', '.join(GESTORI)}",
-            PRECONDIZIONE,
-        )
-    return Configurazione(file, presente, valori, _token_presente(ambiente))
-
-
-def predefinita(ambiente: dict | None = None) -> Configurazione:
-    """Soli valori predefiniti, senza leggere il file: serve a doctor quando la configurazione e' rotta."""
-    ambiente = dict(os.environ) if ambiente is None else ambiente
-    valori = {chiave: Valore(predefinito, "predefinito") for chiave, (_, _, _, predefinito) in CHIAVI.items()}
-    return Configurazione(percorso_file(ambiente), False, valori, _token_presente(ambiente))
+    return valori
 
 
 def _token_presente(ambiente: dict) -> bool:
