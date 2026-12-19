@@ -80,7 +80,7 @@ class GitHub:
         if codice != 0 and "could not resolve to an issue" in err.lower():
             raise ErroreFlow(
                 f"{repo}#{numero} non esiste o non e' una issue",
-                "controlla il numero: un ramo di flow si chiama <numero>-<titolo> e nasce da flow implement prendi <owner/nome>#<N>",
+                f"controlla il numero: gh issue list --repo {repo}; un lavoro si prende con flow implement prendi <owner/nome>#<N>",
                 PRECONDIZIONE,
             )
         out = self._controlla(argomenti, codice, out, err)

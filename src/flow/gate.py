@@ -48,28 +48,25 @@ def contesto(cartella: str | None) -> tuple[Path, str, str, int]:
     return radice, origine.group(1), ramo, int(numero.group(1))
 
 
-def lancia(notion, github, cartella: str | None, ramo_base: str, autori: str, riprendi: bool = False, gate=_no_mistakes, cartella_tmp: str | None = None):
+def lancia(notion, github, cartella: str | None, ramo_base: str, autori: str, gate=_no_mistakes, cartella_tmp: str | None = None):
     radice, repo, ramo, numero = contesto(cartella)
     issue = gh.issue_di_flow(github, repo, numero, autori)
     lavoro = _esiste(notion, issue["legame"][0])
     if not wt.pulito(radice):
         raise ErroreFlow("ci sono modifiche non registrate: il gate guarda solo i commit", "registra il lavoro con un commit, poi rilancia", PRECONDIZIONE)
 
-    if riprendi:
-        codice = gate(["axi", "run"], radice)
-    else:
-        # L'intento e' il testo della issue, senza la riga nascosta. Sta in un file privato
-        # per il solo tempo della chiamata: si cancella anche se il gate fallisce o si interrompe.
-        intento = gh._MARCA.sub("", issue["corpo"]).strip() + "\n"
-        descrittore, percorso = tempfile.mkstemp(prefix="flow-intento-", suffix=".md", dir=cartella_tmp)
-        try:
-            with os.fdopen(descrittore, "w", encoding="utf-8") as f:
-                f.write(intento)
-            codice = gate(["axi", "run", "--intent-file", percorso, "--base-branch", ramo_base], radice)
-        finally:
-            Path(percorso).unlink(missing_ok=True)
+    # L'intento e' il testo della issue, senza la riga nascosta. Sta in un file privato
+    # per il solo tempo della chiamata: si cancella anche se il gate fallisce o si interrompe.
+    intento = gh._MARCA.sub("", issue["corpo"]).strip() + "\n"
+    descrittore, percorso = tempfile.mkstemp(prefix="flow-intento-", suffix=".md", dir=cartella_tmp)
+    try:
+        with os.fdopen(descrittore, "w", encoding="utf-8") as f:
+            f.write(intento)
+        codice = gate(["axi", "run", "--intent-file", percorso, "--base-branch", ramo_base], radice)
+    finally:
+        Path(percorso).unlink(missing_ok=True)
 
-    if lavoro.fase in ("vibe", "aim", "implement", ""):
+    if lavoro.fase in ("implement", ""):
         notion.aggiorna(lavoro.pagina, {"Fase": "no-mistake", "Cambiato": oggi()})
     return codice
 

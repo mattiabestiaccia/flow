@@ -207,11 +207,10 @@ def _fasi_notion(sub, comune, forma) -> None:
         formatter_class=forma,
         help="revisione con il gate no-mistakes",
         description="Fase no-mistake: involucro minimo del gate no-mistakes installato. Dal worktree del lavoro\nscarica l'intento dalla issue del ramo, lo passa al gate e cancella la copia.\nL'uscita e il codice di uscita sono quelli di no-mistakes, tali e quali.\nNon passa mai --yes: le domande del revisore restano a Mattia.\nTocca: GitHub (il gate invia il ramo e apre la richiesta di unione), Notion (fase).",
-        epilog="esempi:\n  flow no-mistake lancia\n  flow no-mistake lancia --riprendi     si riattacca a una corsa gia' aperta\n  flow no-mistake stato --cartella ~/Projects/brudr-worktrees/12-pannello",
+        epilog="esempi:\n  flow no-mistake lancia\n  flow no-mistake stato --cartella ~/Projects/brudr-worktrees/12-pannello",
     )
     nms = nm.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     g = nms.add_parser("lancia", parents=[comune], help="intento dalla issue, corsa del gate, copia cancellata")
-    g.add_argument("--riprendi", action="store_true", help="si riattacca alla corsa del ramo, senza intento nuovo")
     g.add_argument("--cartella", metavar="DIR", help="worktree del lavoro (predefinito: cartella corrente)")
     g = nms.add_parser("stato", parents=[comune], help="stato della corsa del ramo")
     g.add_argument("--cartella", metavar="DIR", help="worktree del lavoro (predefinito: cartella corrente)")
@@ -322,7 +321,7 @@ def _no_mistake(args, servizi: dict) -> int:
     if gesto == "stato":
         return gate.stato(args.cartella, **altro)
     cfg = config.carica()
-    return gate.lancia(_notion(servizi), servizi.get("github") or GitHub(), args.cartella, cfg["github.ramo_base"], cfg["github.autori"], args.riprendi, **altro)
+    return gate.lancia(_notion(servizi), servizi.get("github") or GitHub(), args.cartella, cfg["github.ramo_base"], cfg["github.autori"], **altro)
 
 
 def _doctor(args, come_json: bool, servizi: dict) -> int:

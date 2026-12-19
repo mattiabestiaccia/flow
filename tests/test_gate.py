@@ -75,11 +75,6 @@ class Gate(ConRepository):
         self.assertEqual(len(finto.file), 1)
         self.assertEqual(list(self.tmp_intenti.iterdir()), [])
 
-    def test_riprendi_non_passa_intento(self):
-        finto = GateFinto()
-        self.gate(finto, "lancia", "--riprendi", "--cartella", str(self.w))
-        self.assertEqual(finto.chiamate[0][0], ["axi", "run"])
-
     def test_stato_chiede_lo_stato_nel_worktree(self):
         finto = GateFinto()
         self.assertEqual(self.gate(finto, "stato", "--cartella", str(self.w))[0], 0)
@@ -140,3 +135,14 @@ class Gate(ConRepository):
         codice, _, err = self.gate(finto, "lancia", "--cartella", str(self.w))
         self.assertEqual(codice, 5, err)
         self.assertEqual(finto.chiamate, [])
+
+    def test_la_fase_cambia_solo_da_implement_o_vuota(self):
+        """Oracolo: decisione di Mattia (q2), la Fase diventa no-mistake solo da implement o vuota, qualunque sia l'esito."""
+        for fase in ("vibe", "aim"):
+            self.riga()["Fase"] = {"select": {"name": fase}}
+            finto = GateFinto(codice=7)
+            codice, _, _ = self.gate(finto, "lancia", "--cartella", str(self.w))
+            self.assertEqual(codice, 7)
+            self.assertEqual(self.finto.campo("pannello", "Fase"), fase)
+            self.assertEqual(list(self.tmp_intenti.iterdir()), [])
+            self.assertEqual(len(finto.chiamate), 1)
