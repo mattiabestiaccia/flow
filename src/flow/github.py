@@ -44,9 +44,9 @@ class GitHub:
     def __init__(self, esegue=_gh):
         self._esegue = esegue
 
-    def _ok(self, argomenti: list[str], ingresso: str | None = None) -> str:
+    def _ok(self, argomenti: list[str], ingresso: str | None = None, gia_fatto: str = "") -> str:
         codice, out, err = self._esegue(argomenti, ingresso)
-        if codice != 0:
+        if codice != 0 and not (gia_fatto and gia_fatto in f"{err}{out}"):
             ultima = (err or out).strip().splitlines()[-1:] or ["nessun messaggio"]
             raise ErroreFlow(f"gh {' '.join(argomenti[:2])} e' fallito: {ultima[0]}", "controlla che il repository esista e che gh sia autenticato: flow doctor", SERVIZIO)
         return out
@@ -62,7 +62,7 @@ class GitHub:
         return sorted(esiti, key=lambda i: (i["onda"], i["numero"]))
 
     def apri_issue(self, repo: str, titolo: str, corpo: str) -> dict:
-        self._ok(["label", "create", ETICHETTA, "--repo", repo, "--force", "--color", "5319e7", "--description", "Issue-intento aperta dal metodo flow"])
+        self._ok(["label", "create", ETICHETTA, "--repo", repo, "--color", "5319e7", "--description", "Issue-intento aperta dal metodo flow"], gia_fatto="already exists")
         url = self._ok(["issue", "create", "--repo", repo, "--title", titolo, "--label", ETICHETTA, "--body-file", "-"], corpo).strip().splitlines()[-1]
         m = re.search(r"/issues/(\d+)$", url)
         if not m:

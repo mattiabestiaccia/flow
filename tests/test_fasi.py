@@ -112,6 +112,25 @@ class Vibe(Base):
         self.assertIn("vibe registra", err)
 
 
+class FaseSconosciuta(Base):
+    def test_registra_su_fase_sconosciuta_esce_tre_senza_scrivere(self):
+        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        for pid in self.finto.righe:
+            self.finto.righe[pid]["Fase"] = {"select": {"name": "sospeso"}}
+        scritture = len(self.finto.scritture)
+        prove = [
+            ("vibe", "registra", "pannello", "--vibe", self.file("v.md", "x\n")),
+            ("aim", "registra", "pannello", "--aim", self.file("a.md", "y\n")),
+        ]
+        for argv in prove:
+            codice, out, err = self.flow(*argv, "--json")
+            self.assertEqual(codice, 3, err or out)
+            self.assertIn("sospeso", err + out)
+        self.assertEqual(len(self.finto.scritture), scritture)
+        self.assertEqual(self.finto.documento("vibe.md"), None)
+        self.assertEqual(self.finto.documento("aim.md"), None)
+
+
 class Aim(Base):
     def test_registra_porta_in_fase_aim_e_non_torna_indietro(self):
         self.fino_ad_aim()
@@ -189,6 +208,13 @@ class Aim(Base):
             codice, _, _ = self.flow("aim", "issue", "pannello", "--repo", REPO, "--onda", "1", "--titolo", "t", "--intento", f)
             self.assertEqual(codice, 3)
         self.assertEqual(self.gh.issue, {})
+
+    def test_l_etichetta_gia_presente_resta_come_l_ha_lasciata_mattia(self):
+        self.fino_ad_aim()
+        self.gh.etichette[(REPO, "flow")] = "00ff00"
+        self.ok("aim", "issue", "pannello", "--repo", REPO, "--onda", "1", "--titolo", "Onda", "--intento", self.file("i.md", "x"))
+        self.assertEqual(self.gh.etichette[(REPO, "flow")], "00ff00")
+        self.assertEqual(len(self.gh.issue[REPO]), 1)
 
     def test_gh_che_fallisce_esce_cinque(self):
         self.fino_ad_aim()

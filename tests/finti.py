@@ -144,7 +144,7 @@ class GhFinto:
 
     def __init__(self):
         self.issue = {}  # repo -> [dict]
-        self.etichette = set()
+        self.etichette = {}  # (repo, nome) -> colore
         self.comandi = []
         self.fallisci = False
 
@@ -155,7 +155,9 @@ class GhFinto:
         opz = {argomenti[i]: argomenti[i + 1] for i in range(len(argomenti) - 1) if argomenti[i].startswith("--")}
         repo = opz.get("--repo")
         if argomenti[:2] == ["label", "create"]:
-            self.etichette.add((repo, argomenti[2]))
+            if (repo, argomenti[2]) in self.etichette and "--force" not in argomenti:
+                return 1, "", f'label with name "{argomenti[2]}" already exists; use `--force` to update its color and description'
+            self.etichette[(repo, argomenti[2])] = opz.get("--color")
             return 0, "", ""
         if argomenti[:2] == ["issue", "list"]:
             assert opz["--label"] == "flow" and opz["--state"] == "all"

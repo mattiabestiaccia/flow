@@ -73,6 +73,11 @@ def _esiste(notion, id_lavoro: str):
     return lavoro
 
 
+def _controlla_fase(lavoro):
+    if lavoro.fase and lavoro.fase not in FASI:
+        raise ErroreFlow(f"fase sconosciuta «{lavoro.fase}» per il lavoro «{lavoro.id}»", "riporta Fase a un valore valido in Notion: " + ", ".join(FASI), PRECONDIZIONE)
+
+
 def _documento(notion, passi: Passi, lavoro, titolo: str, testo: str):
     if not passi.a_vuoto or lavoro.pagina:
         attuale = notion.leggi_documento(lavoro.pagina, titolo) if lavoro.pagina else None
@@ -131,6 +136,7 @@ def vibe_registra(notion, id_lavoro: str, file_vibe: str | None, file_reference:
     if file_reference:
         testi["reference.md"] = leggi_file(file_reference, "reference.md")
     lavoro = _esiste(notion, id_lavoro)
+    _controlla_fase(lavoro)
     passi = Passi(a_vuoto)
     for titolo, testo in testi.items():
         _documento(notion, passi, lavoro, titolo, testo)
@@ -156,7 +162,9 @@ def aim_registra(notion, id_lavoro: str, file_aim: str, titolo: str | None, chi:
     testo = leggi_file(file_aim, "aim.md")
     passi = Passi(a_vuoto)
     lavoro = notion.trova(id_lavoro)
-    if lavoro is None:
+    if lavoro is not None:
+        _controlla_fase(lavoro)
+    else:
         # Un lavoro puo' cominciare da aim, senza vibe: allora serve il titolo.
         if not titolo:
             raise ErroreFlow(
