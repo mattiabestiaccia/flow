@@ -232,7 +232,12 @@ def _legate_alla_riga(github, repo: str, id_lavoro: str, onda: int, campo_issue:
         m = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/issues/(\d+)", riga.strip(), re.IGNORECASE)
         if not m:
             continue
-        i = github.issue(repo, int(m.group(1)))
+        try:
+            i = github.issue(repo, int(m.group(1)))
+        except ErroreFlow as e:
+            if e.codice != PRECONDIZIONE:
+                raise
+            continue
         if i["legame"] == (id_lavoro, onda):
             trovate.append({"numero": i["numero"], "url": i["url"], "titolo": i["titolo"], "stato": i["stato"], "onda": onda})
     return trovate

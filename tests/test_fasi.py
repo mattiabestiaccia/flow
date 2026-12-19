@@ -198,6 +198,16 @@ class Aim(Base):
         self.ok(*argv, "--onda", "2")
         self.assertEqual(len(self.gh.issue[REPO]), 2)
 
+    def test_issue_cancellata_ma_ancora_nel_campo_non_blocca(self):
+        self.fino_ad_aim()
+        intento = self.file("i.md", "## Richiesta\n\nUna cosa.\n")
+        argv = ["aim", "issue", "pannello", "--repo", REPO, "--titolo", "Onda", "--intento", intento]
+        self.ok(*argv, "--onda", "1")
+        self.gh.issue[REPO].clear()
+        self.ok(*argv, "--onda", "2")
+        self.assertEqual([i["number"] for i in self.gh.issue[REPO]], [2])
+        self.assertEqual(self.finto.campo("pannello", "Issue").splitlines(), [f"https://github.com/{REPO}/issues/{n}" for n in (1, 2)])
+
     def test_un_documento_nuovo_conserva_il_primo_titolo(self):
         self.ok("vibe", "apri", "titolato", "--titolo", "Con titolo")
         testo = "# Il titolo\n\nIl corpo.\n"

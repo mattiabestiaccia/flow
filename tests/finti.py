@@ -148,6 +148,7 @@ class GhFinto:
 
     def __init__(self):
         self.issue = {}  # repo -> [dict]
+        self.ultimo_numero = {}  # repo -> int: come GitHub, un numero non torna dopo una cancellazione
         self.etichette = {}  # (repo, nome) -> colore
         self.utente = "mattiabestiaccia"  # chi risulta autore delle issue aperte da qui
         self.richieste = {}  # (repo, ramo) -> [dict come li da' gh pr list]
@@ -195,7 +196,7 @@ class GhFinto:
         if argomenti[:2] == ["issue", "create"]:
             assert opz["--body-file"] == "-" and (repo, "flow") in self.etichette
             elenco = self.issue.setdefault(repo, [])
-            n = len(elenco) + 1
+            n = self.ultimo_numero[repo] = self.ultimo_numero.get(repo, 0) + 1
             url = f"https://github.com/{repo}/issues/{n}"
             elenco.append({"number": n, "url": url, "title": opz["--title"], "state": "OPEN", "body": ingresso, "author": {"login": self.utente}})
             return 0, f"Creating issue in {repo}\n\n{url}\n", ""
