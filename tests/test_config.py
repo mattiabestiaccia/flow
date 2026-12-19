@@ -133,6 +133,22 @@ class Carica(unittest.TestCase):
         self.assertEqual(controlli["worktree"]["esito"], "ok")
         self.assertIn("git", controlli["worktree"]["dettaglio"])
 
+    def test_doctor_con_un_valore_sbagliato_tiene_gli_altri_valori_del_file(self):
+        self.file.write_text('[notion]\npagina_madre = "abc"\n[github]\nramo_base = 3\n', encoding="utf-8")
+        codice, controlli = self.doctor_json(self.amb(FLOW_WORKTREE_GESTORE="git"))
+        self.assertEqual(codice, 1)
+        self.assertEqual(controlli["configurazione"]["esito"], "manca")
+        self.assertIn("ramo_base", controlli["configurazione"]["dettaglio"])
+        self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
+
+    def test_doctor_con_gestore_sconosciuto_nel_file_non_lo_esegue(self):
+        self.file.write_text('[notion]\npagina_madre = "abc"\n[worktree]\ngestore = "boh"\n', encoding="utf-8")
+        codice, controlli = self.doctor_json(self.amb())
+        self.assertEqual(codice, 1)
+        self.assertEqual(controlli["worktree"]["esito"], "manca")
+        self.assertIn("boh", controlli["worktree"]["dettaglio"])
+        self.assertEqual(controlli["pagina madre di Notion"]["esito"], "ok")
+
     def test_doctor_con_gestore_sconosciuto_non_lo_da_per_buono(self):
         codice, controlli = self.doctor_json(self.amb(FLOW_WORKTREE_GESTORE="boh"))
         self.assertEqual(codice, 1)

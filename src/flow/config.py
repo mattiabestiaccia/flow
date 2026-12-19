@@ -58,8 +58,17 @@ def percorso_file(ambiente: dict) -> Path:
 
 
 def carica(ambiente: dict | None = None) -> Configurazione:
+    cfg, errore = risolvi(ambiente)
+    if errore:
+        raise errore
+    return cfg
+
+
+def risolvi(ambiente: dict | None = None) -> tuple[Configurazione, ErroreFlow | None]:
+    """Configurazione risolta e primo errore trovato; le parti rotte valgono come predefinite. Serve a doctor."""
     ambiente = dict(os.environ) if ambiente is None else ambiente
     file = percorso_file(ambiente)
+    errori: list[ErroreFlow] = []
     dal_file: dict = {}
     presente = True
     try:
@@ -67,53 +76,40 @@ def carica(ambiente: dict | None = None) -> Configurazione:
     except (FileNotFoundError, NotADirectoryError):
         presente = False
     except OSError as e:
-        raise ErroreFlow(
+        errori.append(ErroreFlow(
             f"il file di configurazione {file} non si legge: {e.strerror or e}",
             "rendi leggibili il file e la sua cartella, oppure sposta il file e rilancia: flow config mostra",
             PRECONDIZIONE,
-        ) from e
+        ))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        raise ErroreFlow(
+        errori.append(ErroreFlow(
             f"il file di configurazione {file} non si legge come TOML: {e}",
             "correggi il file, oppure spostalo e rilancia: flow config mostra",
             PRECONDIZIONE,
-        ) from e
-    valori = _valori(ambiente, file, dal_file)
-    gestore = valori["worktree.gestore"].valore
-    if gestore not in GESTORI:
-        raise ErroreFlow(
-            f"gestore dei worktree sconosciuto: «{gestore}» (fonte: {valori['worktree.gestore'].fonte})",
-            f"valori validi: {', '.join(GESTORI)}",
-            PRECONDIZIONE,
-        )
-    return Configurazione(file, presente, valori, _token_presente(ambiente))
-
-
-def senza_file(ambiente: dict | None = None) -> Configurazione:
-    """Ambiente e valori predefiniti, senza il file ne' la verifica del gestore: serve a doctor quando la configurazione e' rotta."""
-    ambiente = dict(os.environ) if ambiente is None else ambiente
-    file = percorso_file(ambiente)
-    return Configurazione(file, False, _valori(ambiente, file, {}), _token_presente(ambiente))
-
-
-def _valori(ambiente: dict, file: Path, dal_file: dict) -> dict:
+        ))
     valori = {}
     for chiave, (sezione, nome, variabile, predefinito) in CHIAVI.items():
         nel_file = dal_file.get(sezione, {}) if isinstance(dal_file.get(sezione, {}), dict) else {}
         if ambiente.get(variabile):
             valori[chiave] = Valore(ambiente[variabile], "ambiente")
-        elif nome in nel_file:
-            grezzo = nel_file[nome]
-            if not isinstance(grezzo, str):
-                raise ErroreFlow(
+        elif isinstance(nel_file.get(nome), str):
+            valori[chiave] = Valore(nel_file[nome], "file")
+        else:
+            if nome in nel_file:
+                errori.append(ErroreFlow(
                     f"nel file {file} la chiave {chiave} deve essere un testo fra virgolette",
                     f'scrivi {nome} = "..." nella sezione [{sezione}]',
                     PRECONDIZIONE,
-                )
-            valori[chiave] = Valore(grezzo, "file")
-        else:
+                ))
             valori[chiave] = Valore(predefinito, "predefinito")
-    return valori
+    gestore = valori["worktree.gestore"]
+    if gestore.valore not in GESTORI:
+        errori.append(ErroreFlow(
+            f"gestore dei worktree sconosciuto: «{gestore.valore}» (fonte: {gestore.fonte})",
+            f"valori validi: {', '.join(GESTORI)}",
+            PRECONDIZIONE,
+        ))
+    return Configurazione(file, presente, valori, _token_presente(ambiente)), (errori[0] if errori else None)
 
 
 def _token_presente(ambiente: dict) -> bool:
