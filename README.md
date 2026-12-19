@@ -1,8 +1,8 @@
-# filiera
+# flow
 
 La CLI del metodo di lavoro di Mattia: `vibe` → `aim` → `implement` ⇄ `no-mistake`.
 
-**Il nome `filiera` è provvisorio.** L'ha scelto l'agente che ha aperto il progetto (sessione M244, 19 dicembre 2026); il nome definitivo lo decide Mattia.
+**Il nome `flow` è provvisorio.** L'ha scelto l'agente che ha aperto il progetto (sessione M244, 19 dicembre 2026); il nome definitivo lo decide Mattia.
 
 ## Che cosa fa
 
@@ -21,8 +21,8 @@ In costruzione, a onde. Il disegno è in [docs/disegno.md](docs/disegno.md); le 
 ## Uso
 
 ```sh
-bin/filiera -h
-bin/filiera doctor
+bin/flow -h
+bin/flow doctor
 ```
 
 Serve Python 3.11 o più recente. Nessuna dipendenza da installare.
@@ -40,4 +40,4 @@ python3 -m unittest discover -s tests -t .
 
 ## Accesso a Notion
 
-La CLI legge il token dalla variabile d'ambiente `FILIERA_NOTION_TOKEN` e non lo scrive mai. Come crearlo: [docs/notion-token.md](docs/notion-token.md).
+La CLI legge il token dalla variabile d'ambiente `FLOW_NOTION_TOKEN` e non lo scrive mai. Come crearlo: [docs/notion-token.md](docs/notion-token.md).
