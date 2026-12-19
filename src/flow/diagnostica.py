@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 
 from flow import PYTHON_MINIMO
 from flow import worktree as wt
-from flow.config import VARIABILE_TOKEN, Configurazione
+from flow.config import Configurazione
 from flow.errori import ErroreFlow
 
 
@@ -78,7 +78,8 @@ def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, 
     if cfg.token_notion_presente:
         esiti.append(Controllo("token di Notion", "ok", "presente" + (" (dal file dei segreti)" if cfg.token_notion_fonte == "segreti" else "")))
     else:
-        esiti.append(Controllo("token di Notion", "manca", f"variabile {VARIABILE_TOKEN} assente: vibe e aim non possono registrare", "lo crea Mattia: docs/notion-token.md"))
+        causa, rimedio = cfg.token_mancante()
+        esiti.append(Controllo("token di Notion", "manca", f"{causa}: vibe e aim non possono registrare", rimedio))
 
     if cfg["notion.pagina_madre"]:
         esiti.append(Controllo("pagina madre di Notion", "ok", f"configurata (fonte: {cfg.valori['notion.pagina_madre'].fonte})"))

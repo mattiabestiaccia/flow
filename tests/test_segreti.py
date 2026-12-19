@@ -1,4 +1,5 @@
 """Il token di Notion preso da un file sops: una voce sola, mai stampata."""
+import json
 import subprocess
 import tempfile
 import unittest
@@ -88,6 +89,25 @@ class TestSegreti(unittest.TestCase):
         self.assertEqual(codice, 0, err)
         self.assertIn("token di Notion: presente (voce FLOW_NOTION_TOKEN del file sops", out)
         self.assertNotIn("ENC[y]", out)
+
+    def test_senza_la_voce_ogni_uscita_nomina_il_file_sops(self):
+        self.file.write_text("FLOW_NOTION_TOKEN=ENC[y]\n", encoding="utf-8")
+        ambiente = self.amb(FLOW_NOTION_TOKEN_SOPS=str(self.file), FLOW_NOTION_PAGINA_MADRE="abc")
+
+        _, out, _ = lancia(["doctor", "--json"], ambiente)
+        riga = {c["nome"]: c for c in json.loads(out)["controlli"]}["token di Notion"]
+        self.assertEqual(riga["esito"], "manca")
+        self.assertIn(str(self.file), riga["dettaglio"])
+        self.assertIn("Dal file dei segreti", riga["rimedio"])
+
+        codice, out, err = lancia(["config", "mostra"], ambiente)
+        self.assertEqual(codice, 0, err)
+        self.assertIn(f"token di Notion: assente (variabile FLOW_NOTION_TOKEN assente e il file sops {self.file}", out)
+
+        codice, _, err = lancia(["stato"], ambiente)
+        self.assertEqual(codice, PRECONDIZIONE)
+        self.assertIn(str(self.file), err)
+        self.assertIn("Dal file dei segreti", err)
 
 
 if __name__ == "__main__":

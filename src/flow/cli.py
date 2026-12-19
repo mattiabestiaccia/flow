@@ -255,7 +255,8 @@ def _notion(servizi: dict) -> Notion:
     if not token and cfg.token_notion_fonte == "segreti":
         token = segreti.leggi_token(segreti.percorso(cfg["notion.token_sops"], os.environ))
     if not token:
-        raise ErroreFlow(f"manca il token di Notion (variabile {config.VARIABILE_TOKEN})", "lo crea Mattia: docs/notion-token.md", PRECONDIZIONE)
+        causa, rimedio = cfg.token_mancante()
+        raise ErroreFlow(f"manca il token di Notion: {causa}", rimedio, PRECONDIZIONE)
     if not cfg["notion.pagina_madre"]:
         raise ErroreFlow("notion.pagina_madre e' vuota", "scrivi l'id della pagina «Lavori» in config.toml: docs/notion-token.md", PRECONDIZIONE)
     return Notion(token, cfg["notion.pagina_madre"], cfg["notion.tabella"])
@@ -350,7 +351,9 @@ def _doctor(args, come_json: bool, servizi: dict) -> int:
 def _da_dove(cfg) -> str:
     if cfg.token_notion_fonte == "segreti":
         return f"voce {config.VARIABILE_TOKEN} del file sops {cfg['notion.token_sops']}"
-    return f"variabile {config.VARIABILE_TOKEN}"
+    if cfg.token_notion_fonte == "ambiente":
+        return f"variabile {config.VARIABILE_TOKEN}"
+    return cfg.token_mancante()[0]
 
 
 def _config(args, come_json: bool) -> int:
