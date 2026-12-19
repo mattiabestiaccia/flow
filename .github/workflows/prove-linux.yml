@@ -1,4 +1,4 @@
-# Prove di flow su Linux. Solo ubuntu-latest, nessun segreto, permessi in sola lettura.
+# Prove di filiera su Linux. Solo ubuntu-latest, nessun segreto, permessi in sola lettura.
 # Eventi: pull_request e push sul solo ramo predefinito: una corsa per commit (Mattia, 27 novembre 2026, B24-S30).
 name: Prove su Linux
 
