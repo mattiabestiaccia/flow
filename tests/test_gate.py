@@ -121,3 +121,22 @@ class Gate(ConRepository):
         self.assertEqual(codice, 3)
         self.assertIn("issue-intento", err)
         self.assertEqual(finto.chiamate, [])
+
+    def test_ramo_numerato_senza_issue_esce_tre_e_dice_come_legarlo(self):
+        """Oracolo: l'intento, «su un ramo senza issue il comando esce 3 e dice come legarlo»."""
+        git(self.w, "checkout", "-q", "-b", "99-hotfix")
+        finto = GateFinto()
+        codice, _, err = self.gate(finto, "lancia", "--cartella", str(self.w))
+        self.assertEqual(codice, 3, err)
+        self.assertIn("#99", err)
+        self.assertIn("flow implement prendi", err)
+        self.assertEqual(finto.chiamate, [])
+        self.assertEqual(list(self.tmp_intenti.iterdir()), [])
+
+    def test_gh_guasto_sulla_issue_resta_un_errore_di_servizio(self):
+        originale = self.gh.__call__
+        self.gh = lambda argomenti, ingresso=None: (1, "", "HTTP 502: Bad Gateway") if argomenti[:2] == ["issue", "view"] else originale(argomenti, ingresso)
+        finto = GateFinto()
+        codice, _, err = self.gate(finto, "lancia", "--cartella", str(self.w))
+        self.assertEqual(codice, 5, err)
+        self.assertEqual(finto.chiamate, [])

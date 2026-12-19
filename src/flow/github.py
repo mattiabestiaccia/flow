@@ -45,7 +45,10 @@ class GitHub:
         self._esegue = esegue
 
     def _ok(self, argomenti: list[str], ingresso: str | None = None, gia_fatto: str = "") -> str:
-        codice, out, err = self._esegue(argomenti, ingresso)
+        return self._controlla(argomenti, *self._esegue(argomenti, ingresso), gia_fatto=gia_fatto)
+
+    @staticmethod
+    def _controlla(argomenti: list[str], codice: int, out: str, err: str, gia_fatto: str = "") -> str:
         if codice != 0 and not (gia_fatto and gia_fatto in f"{err}{out}"):
             ultima = (err or out).strip().splitlines()[-1:] or ["nessun messaggio"]
             raise ErroreFlow(f"gh {' '.join(argomenti[:2])} e' fallito: {ultima[0]}", "controlla che il repository esista e che gh sia autenticato: flow doctor", SERVIZIO)
@@ -72,7 +75,15 @@ class GitHub:
     # --- presa in carico e chiusura (onda 3) ------------------------------
 
     def issue(self, repo: str, numero: int) -> dict:
-        out = self._ok(["issue", "view", str(numero), "--repo", repo, "--json", "number,url,title,state,body,comments,author"])
+        argomenti = ["issue", "view", str(numero), "--repo", repo, "--json", "number,url,title,state,body,comments,author"]
+        codice, out, err = self._esegue(argomenti, None)
+        if codice != 0 and "could not resolve to an issue" in err.lower():
+            raise ErroreFlow(
+                f"{repo}#{numero} non esiste o non e' una issue",
+                "controlla il numero: un ramo di flow si chiama <numero>-<titolo> e nasce da flow implement prendi <owner/nome>#<N>",
+                PRECONDIZIONE,
+            )
+        out = self._controlla(argomenti, codice, out, err)
         i = json.loads(out)
         return {
             "numero": i["number"], "url": i["url"], "titolo": i["title"], "stato": i["state"].lower(),
