@@ -61,6 +61,10 @@ class _Uso(Exception):
 class _Parser(argparse.ArgumentParser):
     """argparse che non esce da solo sugli errori: li porta a main, che li stampa nella forma di flow."""
 
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
+
     def error(self, message):
         raise _Uso(message, self.prog)
 

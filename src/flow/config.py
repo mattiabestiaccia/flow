@@ -61,16 +61,22 @@ def carica(ambiente: dict | None = None) -> Configurazione:
     ambiente = dict(os.environ) if ambiente is None else ambiente
     file = percorso_file(ambiente)
     dal_file: dict = {}
-    presente = file.is_file()
-    if presente:
-        try:
+    try:
+        presente = file.is_file()
+        if presente:
             dal_file = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-            raise ErroreFlow(
-                f"il file di configurazione {file} non si legge come TOML: {e}",
-                f"correggi il file, oppure spostalo e rilancia: flow config mostra",
-                PRECONDIZIONE,
-            ) from e
+    except OSError as e:
+        raise ErroreFlow(
+            f"il file di configurazione {file} non si legge: {e.strerror or e}",
+            "rendi leggibili il file e la sua cartella, oppure sposta il file e rilancia: flow config mostra",
+            PRECONDIZIONE,
+        ) from e
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        raise ErroreFlow(
+            f"il file di configurazione {file} non si legge come TOML: {e}",
+            "correggi il file, oppure spostalo e rilancia: flow config mostra",
+            PRECONDIZIONE,
+        ) from e
     valori = {}
     for chiave, (sezione, nome, variabile, predefinito) in CHIAVI.items():
         nel_file = dal_file.get(sezione, {}) if isinstance(dal_file.get(sezione, {}), dict) else {}

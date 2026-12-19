@@ -53,6 +53,11 @@ class UsoSbagliato(unittest.TestCase):
         self.assertEqual(dati["codice"], 2)
         self.assertIn("rimedio", dati)
 
+    def test_un_opzione_abbreviata_non_vale(self):
+        codice, out, _ = lancia(["doctor", "--jso"])
+        self.assertEqual(codice, 2)
+        self.assertEqual(out, "")
+
     def test_config_senza_gesto(self):
         codice, _, err = lancia(["config"])
         self.assertEqual(codice, 2)

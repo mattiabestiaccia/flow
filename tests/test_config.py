@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,18 @@ class Carica(unittest.TestCase):
         codice, _, err = lancia(["config", "mostra"], self.amb())
         self.assertEqual(codice, 3)
         self.assertIn("rimedio:", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root legge anche i file con permessi 000")
+    def test_file_illeggibile_esce_tre_con_rimedio(self):
+        self.file.write_text('[github]\nramo_base = "dev"\n', encoding="utf-8")
+        self.file.chmod(0)
+        self.addCleanup(self.file.chmod, 0o600)
+        for argv in (["doctor"], ["config", "mostra"]):
+            with self.subTest(argv=argv):
+                codice, _, err = lancia(argv, self.amb())
+                self.assertEqual(codice, 3)
+                self.assertIn("errore:", err)
+                self.assertIn("rimedio:", err)
 
 
 if __name__ == "__main__":

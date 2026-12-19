@@ -5,7 +5,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from flow.cli import main
+from flow import richiede_python
+
+richiede_python()
+
+from flow.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main())

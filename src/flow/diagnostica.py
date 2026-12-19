@@ -8,9 +8,8 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass
 
+from flow import PYTHON_MINIMO
 from flow.config import VARIABILE_TOKEN, Configurazione
-
-PYTHON_MINIMO = (3, 11)
 
 
 @dataclass(frozen=True)
