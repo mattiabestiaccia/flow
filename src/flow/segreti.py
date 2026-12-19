@@ -1,9 +1,7 @@
-"""Il token di Notion preso da un file cifrato con sops, quando non e' nell'ambiente.
+"""Individua e decifra la voce del token di Notion in un file sops.
 
-flow chiede a `sops` la sola voce FLOW_NOTION_TOKEN del file indicato da
-notion.token_sops. Il valore resta in memoria: non viene stampato, non va in un
-file, non passa dagli argomenti di un comando. Senza notion.token_sops questo
-modulo non fa nulla e il token si legge solo dall'ambiente.
+La ricerca della voce resta separata dalla decifratura, così la configurazione
+può indicare la fonte senza accedere al token. Vedi docs/notion-token.md.
 """
 import os
 import subprocess
@@ -33,7 +31,7 @@ def percorso(valore: str, ambiente: dict) -> Path | None:
 
 
 def nomina_la_voce(file: Path) -> bool:
-    """Vero se il file ha la voce del token. In un file sops i nomi restano in chiaro: nessun valore viene letto."""
+    """I nomi delle voci restano in chiaro e si possono cercare senza decifrare il file."""
     try:
         with open(file, encoding="utf-8", errors="replace") as f:
             return any(riga.startswith(VOCE + ":") for riga in f)
@@ -60,6 +58,6 @@ def leggi_token(file: Path, ambiente: dict | None = None, esegui=subprocess.run)
     except UnicodeDecodeError:
         raise ErroreFlow(f"la voce {VOCE} di {file} non e' testo", RIMEDIO, PRECONDIZIONE) from None
     token = uscita.strip()
-    if not token or "\n" in token:
+    if len(token.splitlines()) != 1:
         raise ErroreFlow(f"la voce {VOCE} di {file} e' vuota o non e' una riga sola", RIMEDIO, PRECONDIZIONE)
     return token

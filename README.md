@@ -25,7 +25,7 @@ bin/flow -h
 bin/flow doctor
 ```
 
-Serve Python 3.11 o più recente. Nessuna dipendenza da installare.
+Serve Python 3.11 o più recente. Non servono pacchetti Python aggiuntivi.
 
 ## Prove
 
@@ -40,4 +40,4 @@ python3 -m unittest discover -s tests -t .
 
 ## Accesso a Notion
 
-La CLI legge il token dalla variabile d'ambiente `FLOW_NOTION_TOKEN` oppure, se `notion.token_sops` lo indica, da un file cifrato con `sops`. Non lo scrive e non lo stampa mai. Come crearlo: [docs/notion-token.md](docs/notion-token.md).
+Per configurare l'accesso tramite una variabile d'ambiente o un file cifrato, segui la [guida al token di Notion](docs/notion-token.md).

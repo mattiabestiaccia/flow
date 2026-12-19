@@ -1,9 +1,9 @@
 """Configurazione di flow.
 
 Un file TOML con soli dati non segreti, piu' variabili d'ambiente FLOW_*
-che prevalgono sul file. Il token di Notion si legge dall'ambiente o, se
-notion.token_sops lo indica, da un file cifrato con sops (modulo segreti); non
-compare mai in un valore restituito da questo modulo: solo «presente» o «assente».
+che prevalgono sul file. Questo modulo individua la fonte del token di Notion
+senza decifrarlo né restituirne il valore. Per la configurazione, vedi
+docs/notion-token.md.
 """
 import os
 import tomllib
@@ -20,7 +20,6 @@ VARIABILE_FILE = "FLOW_CONFIG"
 CHIAVI = {
     "notion.pagina_madre": ("notion", "pagina_madre", "FLOW_NOTION_PAGINA_MADRE", ""),
     "notion.tabella": ("notion", "tabella", "FLOW_NOTION_TABELLA", ""),
-    # File cifrato con sops che ha la voce FLOW_NOTION_TOKEN; vuoto: il token si legge solo dall'ambiente.
     "notion.token_sops": ("notion", "token_sops", "FLOW_NOTION_TOKEN_SOPS", ""),
     "github.owner": ("github", "owner", "FLOW_GITHUB_OWNER", "mattiabestiaccia"),
     "github.ramo_base": ("github", "ramo_base", "FLOW_RAMO_BASE", "develop"),

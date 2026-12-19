@@ -54,6 +54,7 @@ class TestSegreti(unittest.TestCase):
             Sops(codice=128, uscita="", errore="errore con " + SEGRETO),
             Sops(uscita=""),
             Sops(uscita="riga uno\nriga due\n"),
+            Sops(uscita=(SEGRETO + "\rseconda riga").encode()),
             Sops(eccezione=FileNotFoundError("sops")),
             Sops(eccezione=subprocess.TimeoutExpired("sops", 15, output=SEGRETO)),
             Sops(eccezione=PermissionError("no")),
