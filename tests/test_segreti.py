@@ -64,6 +64,7 @@ class TestSegreti(unittest.TestCase):
                 self.assertIn("docs/notion-token.md", c.exception.rimedio)
                 self.assertNotIn(SEGRETO, c.exception.causa + c.exception.rimedio)
                 self.assertIsNone(c.exception.__cause__)
+                self.assertEqual("SOPS_AGE_KEY_FILE" in c.exception.rimedio, sops.codice != 0)
 
     def test_la_presenza_si_vede_dal_nome_senza_decifrare(self):
         self.assertTrue(segreti.nomina_la_voce(self.file))
@@ -112,6 +113,7 @@ class TestSegreti(unittest.TestCase):
         self.assertEqual(riga["esito"], "manca")
         self.assertIn(str(self.file), riga["dettaglio"])
         self.assertIn("Dal file dei segreti", riga["rimedio"])
+        self.assertNotIn("SOPS_AGE_KEY_FILE", riga["rimedio"])
 
         codice, out, err = lancia(["config", "mostra"], ambiente)
         self.assertEqual(codice, 0, err)

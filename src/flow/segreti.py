@@ -15,7 +15,7 @@ VOCE = "FLOW_NOTION_TOKEN"
 ATTESA = 15  # secondi
 # Solo cio' che serve a sops per trovare se stesso e la chiave: nient'altro dell'ambiente di chi chiama.
 AMBIENTE_PASSATO = ("HOME", "PATH", "XDG_CONFIG_HOME", "SOPS_AGE_KEY_FILE", "SOPS_AGE_KEY_CMD")
-RIMEDIO = f"sops riceve solo {', '.join(AMBIENTE_PASSATO)}: docs/notion-token.md, sezione «Dal file dei segreti»; oppure metti il token in FLOW_NOTION_TOKEN"
+RIMEDIO = "docs/notion-token.md, sezione «Dal file dei segreti»; oppure metti il token in FLOW_NOTION_TOKEN"
 
 
 def percorso(valore: str, ambiente: dict) -> Path | None:
@@ -49,7 +49,7 @@ def leggi_token(file: Path, ambiente: dict | None = None, esegui=subprocess.run)
     except OSError as e:
         raise ErroreFlow(f"sops non parte ({type(e).__name__})", RIMEDIO, PRECONDIZIONE) from None
     if r.returncode != 0:
-        raise ErroreFlow(f"sops non decifra la voce {VOCE} di {file} (uscita {r.returncode})", RIMEDIO, PRECONDIZIONE)
+        raise ErroreFlow(f"sops non decifra la voce {VOCE} di {file} (uscita {r.returncode})", f"sops riceve solo {', '.join(AMBIENTE_PASSATO)}: {RIMEDIO}", PRECONDIZIONE)
     token = (r.stdout or "").strip()
     if not token or "\n" in token:
         raise ErroreFlow(f"la voce {VOCE} di {file} e' vuota o non e' una riga sola", RIMEDIO, PRECONDIZIONE)
