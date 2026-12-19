@@ -623,6 +623,13 @@ class DoctorRepo(ConRepository):
 
         self.assertEqual(a_meta("altro/prova"), [])
         self.assertEqual([c.nome for c in a_meta(REPO)], [f"ramo {self.ramo}"])
+        altro = Path(str(self.origine) + "-altro")
+        subprocess.run(["git", "clone", "-q", "-b", self.ramo, str(self.origine), str(altro)], check=True, capture_output=True)
+        git(altro, "commit", "-q", "--allow-empty", "-m", "inviato dopo la chiusura")
+        git(altro, "push", "-q", "origin", self.ramo)
+        trovati = a_meta("altro/prova")
+        self.assertEqual([c.nome for c in trovati], [f"ramo {self.ramo}"])
+        self.assertIn("non risulta unito", trovati[0].dettaglio)
 
     def test_fase_indietro_con_il_ramo_su_un_altro_computer_non_propone_prendi_qui(self):
         self.finto.rompi = lambda metodo, percorso: (500, {"message": "guasto"}) if metodo == "PATCH" else None

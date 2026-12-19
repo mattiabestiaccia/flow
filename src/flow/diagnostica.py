@@ -156,10 +156,13 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion
         if not issue["legame"]:
             continue  # ramo di una issue che non e' di flow: non ci riguarda
         con_ramo.add(numero)
-        presa, attiva, _ = stato_presa(issue["commenti"], numero, autori)
+        presa, attiva, evento = stato_presa(issue["commenti"], numero, autori)
         aperta = issue["stato"] == "open"
-        if not punta and not aperta and repo.split("/")[0] not in OWNER_CON_PULIZIA_REMOTA:
-            continue  # chiudi lascia apposta il ramo remoto nei repository che non sono di Mattia
+        if (
+            not punta and evento == "chiusa" and presa and presa["ramo"] == ramo and repo.split("/")[0] not in OWNER_CON_PULIZIA_REMOTA
+            and not prova_unione(clone, github, repo, ramo, ramo_base, presa["base"], ("", remoti[ramo]))[2]
+        ):
+            continue  # chiudi lascia apposta il ramo remoto unito nei repository che non sono di Mattia
         if attiva and aperta:
             prese[numero] = (issue["legame"][0], presa, True)
         if not presa and aperta:
