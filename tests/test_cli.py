@@ -82,7 +82,7 @@ class UsoSbagliato(unittest.TestCase):
 
 class FasiNonCostruite(unittest.TestCase):
     def test_ogni_fase_esce_tre_e_cita_la_sua_issue(self):
-        attese = {"vibe": 2, "aim": 2, "stato": 2, "notion": 2, "implement": 3, "no-mistake": 4, "artefatto": 5}
+        attese = {"implement": 3, "no-mistake": 4, "artefatto": 5}
         for fase, issue in attese.items():
             with self.subTest(fase=fase):
                 codice, _, err = lancia([fase, "qualcosa", "--con", "opzioni"])

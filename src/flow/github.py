@@ -1,0 +1,70 @@
+"""GitHub attraverso `gh`, gia' installato e autenticato: flow non tocca token.
+
+Questa onda usa solo le issue-intento. Ogni issue aperta da flow porta
+l'etichetta `flow` e, in fondo al testo, una riga nascosta che la lega al lavoro.
+"""
+import json
+import re
+import subprocess
+
+from flow.errori import PRECONDIZIONE, SERVIZIO, USO, ErroreFlow
+
+ETICHETTA = "flow"
+LIMITE_INTENTO = 49122  # byte: limite tecnico dell'intento di no-mistakes
+_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
+_MARCA = re.compile(r"<!--\s*flow\s+lavoro=(\S+)\s+onda=(\d+)\s*-->")
+
+
+def marca(lavoro: str, onda: int) -> str:
+    return f"<!-- flow lavoro={lavoro} onda={onda} -->"
+
+
+def leggi_marca(testo: str) -> tuple[str, int] | None:
+    m = _MARCA.search(testo or "")
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def controlla_repo(repo: str) -> str:
+    if not _REPO.match(repo):
+        raise ErroreFlow(f"repository non valido: «{repo}»", "forma attesa: owner/nome, per esempio mattiabestiaccia/flow", USO)
+    return repo
+
+
+def _gh(argomenti: list[str], ingresso: str | None = None) -> tuple[int, str, str]:
+    try:
+        r = subprocess.run(["gh", *argomenti], input=ingresso, capture_output=True, text=True, timeout=60, check=False)
+    except FileNotFoundError as e:
+        raise ErroreFlow("gh non e' nel PATH", "flow doctor", PRECONDIZIONE) from e
+    except subprocess.TimeoutExpired as e:
+        raise ErroreFlow("gh non ha risposto in 60 secondi", "controlla la rete e rilancia lo stesso comando", SERVIZIO) from e
+    return r.returncode, r.stdout, r.stderr
+
+
+class GitHub:
+    def __init__(self, esegue=_gh):
+        self._esegue = esegue
+
+    def _ok(self, argomenti: list[str], ingresso: str | None = None) -> str:
+        codice, out, err = self._esegue(argomenti, ingresso)
+        if codice != 0:
+            ultima = (err or out).strip().splitlines()[-1:] or ["nessun messaggio"]
+            raise ErroreFlow(f"gh {' '.join(argomenti[:2])} e' fallito: {ultima[0]}", "controlla che il repository esista e che gh sia autenticato: flow doctor", SERVIZIO)
+        return out
+
+    def issue_del_lavoro(self, repo: str, lavoro: str) -> list[dict]:
+        """Le issue-intento di un lavoro in un repository, aperte e chiuse, con l'onda."""
+        out = self._ok(["issue", "list", "--repo", repo, "--label", ETICHETTA, "--state", "all", "--limit", "500", "--json", "number,url,title,state,body"])
+        esiti = []
+        for i in json.loads(out or "[]"):
+            legame = leggi_marca(i.get("body", ""))
+            if legame and legame[0] == lavoro:
+                esiti.append({"numero": i["number"], "url": i["url"], "titolo": i["title"], "stato": i["state"].lower(), "onda": legame[1]})
+        return sorted(esiti, key=lambda i: (i["onda"], i["numero"]))
+
+    def apri_issue(self, repo: str, titolo: str, corpo: str) -> dict:
+        self._ok(["label", "create", ETICHETTA, "--repo", repo, "--force", "--color", "5319e7", "--description", "Issue-intento aperta dal metodo flow"])
+        url = self._ok(["issue", "create", "--repo", repo, "--title", titolo, "--label", ETICHETTA, "--body-file", "-"], corpo).strip().splitlines()[-1]
+        m = re.search(r"/issues/(\d+)$", url)
+        if not m:
+            raise ErroreFlow(f"gh non ha restituito l'indirizzo della issue: «{url}»", "flow stato, per vedere se la issue esiste gia'", SERVIZIO)
+        return {"numero": int(m.group(1)), "url": url, "titolo": titolo, "stato": "open"}
