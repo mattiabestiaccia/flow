@@ -2,7 +2,7 @@
 
 Decisione di Mattia del 19 dicembre 2026: treehouse e' lo standard per ogni agente,
 e ogni worktree nasce nel pool centrale. Questo modulo e' il confine: il resto del
-codice chiede `prendi` e `rilascia` e non sa come sono fatti.
+codice chiede `prendi`, `apri` e `rilascia` e non sa come sono fatti.
 """
 import shutil
 import subprocess
@@ -65,14 +65,28 @@ class GestoreTreehouse:
             raise ErroreFlow(f"treehouse {argomenti[0]} e' fallito: {ultima[0]}", "guarda il pool con: treehouse status; poi rilancia lo stesso comando", SERVIZIO)
         return r.stdout.strip()
 
-    def prendi(self, cartella, ramo: str, base: str, chi: str = "") -> Path:
+    def _get(self, cartella, base: str, chi: str, *altro: str) -> Path:
         # treehouse vuole il nome di un ramo, non origin/<ramo>: il fetch lo fa lui.
         base = base.removeprefix("origin/")
         chi_tiene = ["--lease-holder", chi] if chi else []
-        righe = self._th(cartella, "get", "--lease", "--base", base, "-b", ramo, *chi_tiene).splitlines()
+        righe = self._th(cartella, "get", "--lease", "--base", base, *altro, *chi_tiene).splitlines()
         if not righe or not Path(righe[-1]).is_dir():
             raise ErroreFlow("treehouse non ha restituito la cartella del worktree", "guarda il pool con: treehouse status; poi rilancia lo stesso comando", SERVIZIO)
         return Path(righe[-1])
+
+    def prendi(self, cartella, ramo: str, base: str, chi: str = "") -> Path:
+        """Un worktree dal pool con un ramo nuovo `ramo`, staccato da `base`."""
+        return self._get(cartella, base, chi, "-b", ramo)
+
+    def apri(self, cartella, ramo: str, base: str, chi: str = "") -> Path:
+        """Un worktree dal pool per un ramo locale che esiste gia'."""
+        percorso = self._get(cartella, base, chi)
+        r = git(percorso, "switch", ramo, controlla=False)
+        if r.returncode != 0:
+            self.rilascia(cartella, percorso)
+            ultima = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["nessun messaggio"]
+            raise ErroreFlow(f"il worktree del pool non passa al ramo {ramo}: {ultima[0]}", "guarda il ramo con: git branch -vv; poi rilancia lo stesso comando", SERVIZIO)
+        return percorso
 
     def rilascia(self, cartella, percorso) -> None:
         self._th(cartella, "return", str(percorso))

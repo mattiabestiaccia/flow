@@ -63,7 +63,7 @@ Ogni voce porta una sigla:
 - **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- flow lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
 - **[P]** Etichetta `flow` su ogni issue aperta dalla CLI.
 - **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
-- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `mattiabestiaccia`). Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
+- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `mattiabestiaccia`). Anche l'utente di `gh` che scrive i commenti di presa e di chiusura deve essere in `github.autori`, altrimenti la presa non si rileggerebbe: se non c'è, `prendi`, `chiudi` e `lascia` escono 3 prima di scrivere. Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
 
 ## 4. Sottocomandi
 
@@ -120,14 +120,15 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 |---|---|---|
 | nulla → `vibe` | `vibe apri` | riga del lavoro |
 | `vibe` → `aim` | `aim registra` | pagina `aim.md`; fase |
-| `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree; commento «presa» sulla issue; campi Sessione e Agente; fase |
+| `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree (se il ramo esiste già, qui o su origin, si riprende quello, sempre con un worktree del gestore); commento «presa» sulla issue; campi Sessione e Agente; fase |
 | `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; commento con l'id della corsa; fase |
 | `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
 | `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; worktree; ramo locale; ramo remoto; campo PR; fase |
 | presa → nulla | `implement lascia` | worktree; ramo locale (solo se senza commit); commento «lasciata»; campo Sessione |
 
 - **[P]** La prova d'unione è quella della regola `pulizia-rami-uniti`: antenato di `develop`, oppure richiesta di unione che risulta unita. Senza prova `chiudi` non cancella nulla ed esce 3.
-- **[P]** Un ramo appena staccato è «dentro» `develop` per forza: non vale come prova. Per questo la presa scrive nel commento il commit di partenza, e `chiudi` accetta l'antenato solo se il ramo è andato oltre.
+- **[P]** Un ramo appena staccato è «dentro» `develop` per forza: non vale come prova. Per questo la presa scrive nel commento il commit di partenza, e `chiudi` accetta l'antenato solo se dopo quel commit il ramo ha commit propri, cioè fuori dalla prima linea di `develop` (decisione di Mattia). Un ramo solo portato avanti su `develop`, oppure unito in `develop` con un fast-forward, non vale come prova: serve la richiesta di unione unita, o un'unione `--no-ff`.
+- **[P]** Eccezione alla regola di non tornare indietro: `prendi` riporta a `implement` anche un lavoro già `unito`, perché un'onda nuova lo riapre (decisione di Mattia).
 - **[P]** La presa non invia il ramo: lo invia il gate. La presa si vede da ogni computer perché sta nel commento della issue (riga nascosta con ramo, sessione e commit di partenza) e nella riga di Notion.
 - **[P]** Una issue già presa da un'altra sessione fa uscire `prendi` con codice 4. Una presa abbandonata la scioglie Mattia.
 - **[P]** Finché un lavoro ha altre onde aperte, `chiudi` lascia la fase a `implement`; con l'ultima onda la porta a `unito`.
@@ -209,6 +210,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 | Lavoro fermo | Riga in `implement` o `no-mistake` non cambiata da più di sette giorni | solo segnalazione |
 | Intento locale | File di intento rimasto nella cartella temporanea | cancellarlo |
 
+- **[P]** In questa onda `doctor` fa «Fase indietro» (con Notion), «Unito non pulito» (anche senza ramo locale, dalla richiesta di unione unita), «Worktree abbandonato» per le cartelle sparite, «Ramo senza issue», «Lavoro fermo» e, di «Riga senza documenti», solo `aim.md`. «Issue orfana», «Intento locale» e il controllo di `vibe.md` arrivano in un'onda successiva.
 - **[P]** `doctor` non ripara. Dice il comando esatto; chi ripara è il comando di fase, che è riprendibile.
 - **[P]** `doctor --breve` stampa una riga sola quando tutto è a posto: è la forma per un aggancio di avvio.
 

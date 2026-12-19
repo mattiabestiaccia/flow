@@ -118,12 +118,26 @@ def controlli_notion(notion, oggi: datetime.date | None = None) -> list[Controll
     return esiti
 
 
-def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str) -> list[Controllo]:
-    """Rami, worktree e issue rimasti a meta' in un repository."""
-    from flow.implement import prova_unione, stato_presa  # qui per non creare un giro di importazioni
+def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str, notion=None) -> list[Controllo]:
+    """Rami, worktree e issue rimasti a meta' in un repository; con Notion, anche le fasi rimaste indietro."""
+    from flow.implement import FASI_PRIMA_DI_IMPLEMENT, prova_unione, stato_presa  # qui per non creare un giro di importazioni
 
     esiti: list[Controllo] = []
     wt.git(clone, "fetch", "--prune", "origin", controlla=False)
+
+    def remota(ramo: str) -> str:
+        return wt.git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ramo}", controlla=False).stdout.strip()
+
+    def unione(nome: str, rif: str, presa: dict, punte, resta: str) -> bool:
+        """Lo stesso giudizio di `implement chiudi`, perche' il rimedio proposto funzioni."""
+        _, prova, non_uniti = prova_unione(clone, github, repo, presa["ramo"], ramo_base, presa["base"], punte)
+        if prova and non_uniti:
+            esiti.append(Controllo(nome, "a-meta", "unito, ma con commit aggiunti dopo l'unione", "porta quei commit al gate con una richiesta di unione nuova; scartarli lo decide Mattia"))
+        elif prova:
+            esiti.append(Controllo(nome, "a-meta", f"unito ma non pulito: {resta}", f"flow implement chiudi {rif}"))
+        return prova
+
+    prese = {}  # numero -> (id del lavoro, presa attiva) delle issue aperte
     rami = wt.git(clone, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads").stdout.split("\n")
     con_ramo = set()
     for riga in filter(None, rami):
@@ -141,24 +155,45 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str) -> lis
         if not issue["legame"]:
             continue  # ramo di una issue che non e' di flow: non ci riguarda
         con_ramo.add(numero)
-        presa, _, _ = stato_presa(issue["commenti"], numero, autori)
-        remota = wt.git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ramo}", controlla=False).stdout.strip()
-        _, prova, non_uniti = prova_unione(clone, github, repo, ramo, ramo_base, presa["base"] if presa else "", (punta, remota))
-        if prova and non_uniti:
-            esiti.append(Controllo(f"ramo {ramo}", "a-meta", "unito, ma con commit aggiunti dopo l'unione", "porta quei commit al gate con una richiesta di unione nuova; scartarli lo decide Mattia"))
-        elif prova:
-            esiti.append(Controllo(f"ramo {ramo}", "a-meta", "unito ma non pulito: ramo ancora presente", f"flow implement chiudi {rif}"))
-        elif issue["stato"] != "open":
+        presa, attiva, _ = stato_presa(issue["commenti"], numero, autori)
+        aperta = issue["stato"] == "open"
+        if attiva and aperta:
+            prese[numero] = (issue["legame"][0], presa)
+        if not presa and aperta:
+            esiti.append(Controllo(f"ramo {ramo}", "a-meta", "presa interrotta: ramo senza commento di presa", f"flow implement prendi {rif} --sessione <sigla>"))
+        elif not presa or presa["ramo"] != ramo:
+            esiti.append(Controllo(f"ramo {ramo}", "a-meta", f"nessuna presa della issue #{numero} nomina questo ramo", "manca la prova d'unione: decide Mattia"))
+        elif not unione(f"ramo {ramo}", rif, presa, (punta, remota(ramo)), "ramo ancora presente") and not aperta:
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", f"la issue #{numero} e' chiusa ma il ramo non risulta unito", "manca la prova d'unione: decide Mattia"))
     for albero in wt.elenco(clone):
         if albero["potabile"]:
             esiti.append(Controllo(f"worktree {albero['percorso']}", "a-meta", "la cartella non c'e' piu' ma git lo ricorda", f"git -C {clone} worktree prune"))
     for issue in github.issue_aperte(repo):
-        if issue["legame"] and issue["numero"] not in con_ramo:
-            presa, attiva, _ = stato_presa(github.issue(repo, issue["numero"])["commenti"], issue["numero"], autori)
-            if attiva:
+        numero = issue["numero"]
+        if not issue["legame"] or numero in con_ramo:
+            continue
+        presa, attiva, _ = stato_presa(github.issue(repo, numero)["commenti"], numero, autori)
+        if attiva:
+            prese[numero] = (issue["legame"][0], presa)
+        if presa and unione(f"issue #{numero}", f"{repo}#{numero}", presa, (remota(presa["ramo"]),), "issue ancora aperta"):
+            continue
+        if attiva:
+            esiti.append(
+                Controllo(f"issue #{numero}", "avviso", f"presa dalla sessione {presa['sessione']}, ma il ramo {presa['ramo']} non e' in questo clone", "puo' essere su un altro computer; se e' abbandonata, decide Mattia")
+            )
+    if notion is not None and prese:
+        try:
+            lavori = {l.id: l for l in notion.elenco()}
+        except ErroreFlow:
+            lavori = {}  # Notion irraggiungibile: lo dice gia' il controllo di Notion
+        for numero, (id_lavoro, presa) in sorted(prese.items()):
+            lavoro = lavori.get(id_lavoro)
+            if lavoro and lavoro.fase in FASI_PRIMA_DI_IMPLEMENT:
                 esiti.append(
-                    Controllo(f"issue #{issue['numero']}", "avviso", f"presa dalla sessione {presa['sessione']}, ma il ramo {presa['ramo']} non e' in questo clone", "puo' essere su un altro computer; se e' abbandonata, decide Mattia")
+                    Controllo(
+                        f"lavoro {id_lavoro}", "a-meta", f"fase indietro: «{lavoro.fase or 'vuota'}», ma {repo}#{numero} e' presa dalla sessione {presa['sessione']}",
+                        f"flow implement prendi {repo}#{numero} --sessione {presa['sessione']}",
+                    )
                 )
     if not esiti:
         esiti.append(Controllo(f"repository {repo}", "ok", "nessun ramo, worktree o issue rimasto a meta'"))

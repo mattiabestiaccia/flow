@@ -216,5 +216,12 @@ class GestoreDiProva:
         git(cartella, "worktree", "add", "-b", ramo, str(percorso), base)
         return percorso
 
+    def apri(self, cartella, ramo, base, chi=""):
+        radice = Path(git(cartella, "rev-parse", "--show-toplevel").stdout.strip())
+        percorso = radice.parent / f"{radice.name}-worktrees" / ramo
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        git(cartella, "worktree", "add", str(percorso), ramo)
+        return percorso
+
     def rilascia(self, cartella, percorso):
         git(cartella, "worktree", "remove", str(percorso))

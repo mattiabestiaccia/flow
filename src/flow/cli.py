@@ -305,14 +305,16 @@ def _doctor(args, come_json: bool, servizi: dict) -> int:
     cfg, errore = config.risolvi()
     esiti = diagnostica.controlli_ambiente(cfg, errore_config=errore)
     parti = ["ambiente"]
+    notion = None
     if "notion" in servizi or (cfg.token_notion_presente and cfg["notion.pagina_madre"]):
-        esiti += diagnostica.controlli_notion(_notion(servizi))
+        notion = _notion(servizi)
+        esiti += diagnostica.controlli_notion(notion)
         parti.append("Notion")
     if args.repo:
         from flow.github import controlla_repo
 
         clone = implement.trova_cartella(controlla_repo(args.repo), args.cartella)
-        esiti += diagnostica.controlli_repo(clone, args.repo, servizi.get("github") or GitHub(), cfg["github.ramo_base"], cfg["github.autori"])
+        esiti += diagnostica.controlli_repo(clone, args.repo, servizi.get("github") or GitHub(), cfg["github.ramo_base"], cfg["github.autori"], notion)
         parti.append(args.repo)
     dati = diagnostica.riepilogo(esiti)
     dati["parti"] = parti

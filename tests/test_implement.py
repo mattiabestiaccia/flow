@@ -80,12 +80,18 @@ class ConRepository(unittest.TestCase):
         return git(self.clone, "branch", "--format=%(refname:short)").split()
 
     def lavora_e_unisci(self):
-        """Un commit sul ramo di lavoro, unito in develop sul remoto."""
+        """Un commit sul ramo di lavoro, unito in develop sul remoto con un commit di unione (--no-ff)."""
         w = self.worktree()
         (w / "file.txt").write_text("lavoro\n")
         git(w, "add", "file.txt")
         git(w, "commit", "-q", "-m", "lavoro")
-        git(w, "push", "-q", "origin", self.ramo, f"{self.ramo}:develop")
+        git(w, "push", "-q", "origin", self.ramo)
+        git(w, "fetch", "-q", "origin")
+        unione = git(w, "commit-tree", "HEAD^{tree}", "-p", "origin/develop", "-p", "HEAD", "-m", "unione")
+        git(w, "push", "-q", "origin", f"{unione}:refs/heads/develop")
+
+    def riga(self, id_lavoro="pannello"):
+        return next(props for props in self.finto.righe.values() if "".join(x["plain_text"] for x in props["Id"]["rich_text"]) == id_lavoro)
 
     def commenti(self):
         return self.gh.issue[REPO][0].get("commenti", [])
@@ -189,17 +195,35 @@ class Prendi(ConRepository):
         self.assertEqual(self.commenti(), [])
 
     def test_da_un_secondo_computer_non_riparte_da_develop(self):
-        """Presa attiva e ramo gia' inviato con del lavoro, ma assente in questo clone."""
+        """Presa attiva e ramo gia' inviato con del lavoro, ma assente in questo clone: si riprende quello."""
         self.prendi()
         w = self.worktree()
         git(w, "commit", "-q", "--allow-empty", "-m", "lavoro dal computer A")
         git(w, "push", "-q", "origin", self.ramo)
+        lavoro = git(w, "rev-parse", "HEAD")
         git(self.clone, "worktree", "remove", "--force", str(w))
         git(self.clone, "branch", "-D", self.ramo)
-        out = self.prendi(atteso=3)
-        self.assertIn("esiste gia' su origin", out)
-        self.assertIn(f"fetch origin {self.ramo}:{self.ramo}", out)
-        self.assertNotIn(self.ramo, self.rami())
+        self.prendi()
+        self.assertEqual(git(self.worktree(), "rev-parse", "HEAD"), lavoro)
+        self.assertEqual(git(self.worktree(), "branch", "--show-current"), self.ramo)
+        self.assertEqual(len(self.commenti()), 1)
+
+    def test_un_ramo_senza_worktree_si_riapre_dal_gestore(self):
+        self.prendi()
+        w = self.worktree()
+        git(w, "commit", "-q", "--allow-empty", "-m", "lavoro")
+        lavoro = git(w, "rev-parse", "HEAD")
+        git(self.clone, "worktree", "remove", str(w))
+        self.assertIsNone(self.worktree())
+        self.prendi()
+        self.assertEqual(git(self.worktree(), "rev-parse", "HEAD"), lavoro)
+        self.assertEqual(len(self.commenti()), 1)
+
+    def test_un_lavoro_gia_unito_torna_in_implement_con_un_onda_nuova(self):
+        """Decisione di Mattia: l'onda nuova riapre il lavoro."""
+        self.riga()["Fase"] = {"select": {"name": "unito"}}
+        self.prendi()
+        self.assertEqual(self.finto.campo("pannello", "Fase"), "implement")
 
     def test_precondizioni(self):
         self.assertIn("sigla della sessione", self.flow("implement", "prendi", RIF, *self.argomenti_comuni, atteso=2))
@@ -326,6 +350,27 @@ class Chiudi(ConRepository):
         self.gestore = GestoreDiProva
         self.assertIn("cancellarlo li perderebbe", self.chiudi(atteso=3))
         self.assertEqual(git(self.origine, "rev-parse", f"refs/heads/{self.ramo}"), nuovo_altrove)
+
+    def test_un_ramo_solo_portato_avanti_su_develop_non_vale_come_unito(self):
+        """Decisione di Mattia: senza commit propri fuori dalla prima linea di develop non c'e' prova."""
+        self.prendi()
+        w = self.worktree()
+        git(self.clone, "commit", "-q", "--allow-empty", "-m", "lavoro di altri in develop")
+        git(self.clone, "push", "-q", "origin", "HEAD:develop")
+        git(w, "fetch", "-q", "origin")
+        git(w, "merge", "-q", "--ff-only", "origin/develop")
+        self.assertIn("manca la prova d'unione", self.chiudi(atteso=3))
+        self.assertTrue(w.is_dir())
+        self.assertIn(self.ramo, self.rami())
+        self.assertEqual(self.gh.issue[REPO][0]["state"], "OPEN")
+
+    def test_un_unione_in_fast_forward_non_vale_come_prova(self):
+        self.prendi()
+        w = self.worktree()
+        git(w, "commit", "-q", "--allow-empty", "-m", "lavoro")
+        git(w, "push", "-q", "origin", self.ramo, f"{self.ramo}:develop")
+        self.assertIn("manca la prova d'unione", self.chiudi(atteso=3))
+        self.assertIn(self.ramo, self.rami())
 
     def test_una_richiesta_unita_in_un_altro_ramo_non_vale(self):
         w = self.lavora_senza_unire()
@@ -460,6 +505,53 @@ class DoctorRepo(ConRepository):
         self.assertNotIn("implement chiudi", trovati[0]["rimedio"])
         self.flow("implement", "chiudi", RIF, *self.argomenti_comuni, atteso=3)
 
+    def test_presa_interrotta_non_si_scambia_per_unito(self):
+        """Ramo creato, commento fallito: il rimedio e' rilanciare prendi, non chiudi."""
+        originale = self.gh.__call__
+
+        def rotto(argomenti, ingresso=None):
+            if argomenti[:2] == ["issue", "comment"]:
+                return 1, "", "HTTP 502"
+            return originale(argomenti, ingresso)
+
+        servizi = {"notion": self.finto.cliente(), "github": GitHub(rotto), "gestore": self.gestore()}
+        lancia(["implement", "prendi", RIF, "--sessione", "M1", *self.argomenti_comuni], {**AMBIENTE_GIT, "HOME": str(self.tmp)}, servizi=servizi)
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual(len(trovati), 1)
+        self.assertIn("presa interrotta", trovati[0]["dettaglio"])
+        self.assertIn(f"flow implement prendi {RIF}", trovati[0]["rimedio"])
+        self.prendi()
+        self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_fase_indietro_dopo_una_presa_che_non_ha_scritto_notion(self):
+        self.finto.rompi = lambda metodo, percorso: (500, {"message": "guasto"}) if metodo == "PATCH" else None
+        self.prendi(atteso=5)
+        self.finto.rompi = None
+        self.assertEqual(self.finto.campo("pannello", "Fase"), "aim")
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual([c["nome"] for c in trovati], ["lavoro pannello"])
+        self.assertIn("fase indietro", trovati[0]["dettaglio"])
+        self.assertIn(f"flow implement prendi {RIF} --sessione M1", trovati[0]["rimedio"])
+        self.prendi()
+        self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_unito_non_pulito_anche_senza_ramo_locale(self):
+        """Richiesta di unione unita, issue aperta, ramo in nessun clone di qui."""
+        self.prendi()
+        w = self.worktree()
+        git(w, "commit", "-q", "--allow-empty", "-m", "lavoro")
+        git(w, "push", "-q", "origin", self.ramo)
+        self.gh.richieste[(REPO, self.ramo)] = [
+            {"number": 9, "url": f"https://github.com/{REPO}/pull/9", "state": "MERGED", "baseRefName": "develop", "headRefOid": git(w, "rev-parse", "HEAD")}
+        ]
+        git(self.clone, "worktree", "remove", "--force", str(w))
+        git(self.clone, "branch", "-D", self.ramo)
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual([c["nome"] for c in trovati], ["issue #1"])
+        self.assertIn(f"flow implement chiudi {RIF}", trovati[0]["rimedio"])
+        self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
+        self.assertEqual(self.a_meta(self.doctor()), [])
+
     def test_trova_un_worktree_la_cui_cartella_e_sparita(self):
         self.prendi()
         shutil.rmtree(self.worktree())
@@ -511,6 +603,17 @@ class ConTreehouse(ConRepository):
         self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
         self.assertNotIn(self.ramo, self.rami())
         self.assertEqual(self.gh.issue[REPO][0]["state"], "CLOSED")
+
+    def test_un_ramo_esistente_si_riapre_nel_pool(self):
+        self.prendi()
+        w = self.worktree()
+        git(w, "commit", "-q", "--allow-empty", "-m", "lavoro")
+        lavoro = git(w, "rev-parse", "HEAD")
+        git(self.clone, "worktree", "remove", str(w))
+        self.prendi()
+        w = self.worktree()
+        self.assertIn(str(self.tmp / "pool"), str(w))
+        self.assertEqual(git(w, "rev-parse", "HEAD"), lavoro)
 
 
 class Nomi(unittest.TestCase):

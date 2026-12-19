@@ -23,6 +23,8 @@ _RIF = re.compile(r"^([A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+)#(\d+)$")
 _SIGLA = re.compile(r"^[A-Za-z0-9._-]+$")
 _PRESA = re.compile(r"<!--\s*flow\s+(presa|lasciata|chiusa)(?:\s+ramo=(\S+))?(?:\s+sessione=(\S+))?(?:\s+base=([0-9a-f]+))?\s*-->")
 OWNER_CON_PULIZIA_REMOTA = ("mattiabestiaccia", "gao318")  # regola pulizia-rami-uniti del corredo
+# Fasi da cui la presa porta il lavoro a implement; `unito` c'e' perche' un'onda nuova riapre il lavoro (decisione di Mattia).
+FASI_PRIMA_DI_IMPLEMENT = ("vibe", "aim", "unito", "")
 
 
 def analizza(riferimento: str) -> tuple[str, int]:
@@ -103,12 +105,22 @@ def _base(cartella, ramo_base: str) -> None:
         raise ErroreFlow(f"il repository non ha il ramo origin/{ramo_base}", f"i rami di lavoro si staccano da {ramo_base}: crealo da main, poi rilancia", PRECONDIZIONE)
 
 
+def _commit_propri(cartella, base: str, punta: str, ramo_base: str) -> bool:
+    """Vero se fra `base` e `punta` c'e' un commit che non sta sulla prima linea di origin/<ramo base>."""
+    if not base:
+        return False
+    propri = wt.git(cartella, "rev-list", f"{base}..{punta}", controlla=False).stdout.split()
+    linea = set(wt.git(cartella, "rev-list", "--first-parent", f"{base}..origin/{ramo_base}", controlla=False).stdout.split())
+    return any(c not in linea for c in propri)
+
+
 def prova_unione(clone, github, repo: str, ramo: str, ramo_base: str, base: str, punte) -> tuple[list[dict], bool, list[str]]:
     """Prova d'unione (regola pulizia-rami-uniti): le richieste unite, se c'e' la prova, e le punte non unite.
 
-    Vale una richiesta di unione unita nel ramo base, oppure un ramo che e' andato oltre il
-    commit di partenza (`base`) ed e' dentro il ramo base: un ramo senza commit e' «dentro»
-    per forza, e da solo non prova nulla. La prova vale per i commit uniti, non per quelli
+    Vale una richiesta di unione unita nel ramo base, oppure un ramo dentro il ramo base con
+    commit propri, cioe' commit dopo il punto di partenza (`base`) che non stanno sulla prima
+    linea del ramo base: un ramo senza commit, o solo portato avanti sul ramo base, e' «dentro»
+    per forza e da solo non prova nulla. La prova vale per i commit uniti, non per quelli
     aggiunti dopo: ogni punta del ramo si controlla da se'.
     """
     unite = [p for p in github.richieste_di_unione(repo, ramo) if p["stato"] == "merged" and p["base"] == ramo_base]
@@ -116,7 +128,7 @@ def prova_unione(clone, github, repo: str, ramo: str, ramo_base: str, base: str,
     def unito(commit: str) -> bool:
         return _dentro(clone, commit, f"origin/{ramo_base}") or any(commit == p["testa"] or _dentro(clone, commit, p["testa"]) for p in unite)
 
-    prova = bool(unite) or any(c and c != base and _dentro(clone, c, f"origin/{ramo_base}") for c in punte)
+    prova = bool(unite) or any(c and _dentro(clone, c, f"origin/{ramo_base}") and _commit_propri(clone, base, c, ramo_base) for c in punte)
     return unite, prova, [c for c in punte if c and not unito(c)]
 
 
@@ -147,15 +159,11 @@ def prendi(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str,
     if esistente:
         percorso = Path(esistente["percorso"])
         passi.gia(f"ramo {ramo} e worktree {percorso}")
-    elif _punta_remota(clone, ramo) and not _ramo_esiste(clone, ramo):
-        # Il ramo e' gia' stato inviato, da un altro computer: ripartire da develop lo farebbe divergere.
-        raise ErroreFlow(
-            f"il ramo {ramo} esiste gia' su origin, inviato da un altro computer: questa copia non lo ha",
-            f"portalo qui: git -C {clone} fetch origin {ramo}:{ramo}; poi apri il suo worktree e rilancia",
-            PRECONDIZIONE,
-        )
-    elif _ramo_esiste(clone, ramo):
-        raise ErroreFlow(f"il ramo {ramo} esiste gia' ma non ha un worktree", f"aprilo a mano: git -C {clone} worktree add <cartella> {ramo}; poi rilancia", PRECONDIZIONE)
+    elif _ramo_esiste(clone, ramo) or _punta_remota(clone, ramo):
+        # Il ramo c'e' gia' (qui, o inviato da un altro computer): ripartire da develop lo farebbe divergere.
+        if not _ramo_esiste(clone, ramo):
+            passi.scrive(f"ramo {ramo} portato da origin", lambda: wt.git(clone, "fetch", "origin", f"refs/heads/{ramo}:refs/heads/{ramo}"))
+        percorso = passi.scrive(f"worktree del ramo {ramo} dal gestore {gestore.nome}", lambda: gestore.apri(clone, ramo, f"origin/{ramo_base}", chi["sessione"]))
     else:
         percorso = passi.scrive(f"ramo {ramo} da origin/{ramo_base}, worktree dal gestore {gestore.nome}", lambda: gestore.prendi(clone, ramo, f"origin/{ramo_base}", chi["sessione"]))
         creato = True
@@ -178,7 +186,7 @@ def prendi(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str,
         campi["Sessione"] = chi["sessione"]
     if chi.get("agente") and lavoro.agente != chi["agente"]:
         campi["Agente"] = chi["agente"]
-    if lavoro.fase in ("vibe", "aim", ""):
+    if lavoro.fase in FASI_PRIMA_DI_IMPLEMENT:
         campi["Fase"] = "implement"
     if campi:
         campi["Cambiato"] = oggi()
