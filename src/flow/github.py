@@ -25,7 +25,7 @@ def leggi_marca(testo: str) -> tuple[str, int] | None:
 
 
 def controlla_repo(repo: str) -> str:
-    if not _REPO.match(repo):
+    if not _REPO.fullmatch(repo):
         raise ErroreFlow(f"repository non valido: «{repo}»", "forma attesa: owner/nome, per esempio mattiabestiaccia/flow", USO)
     return repo
 

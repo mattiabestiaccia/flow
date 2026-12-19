@@ -50,7 +50,7 @@ def oggi() -> str:
 
 
 def controlla_id(id_lavoro: str) -> str:
-    if not _ID.match(id_lavoro) or len(id_lavoro) > 60:
+    if not _ID.fullmatch(id_lavoro) or len(id_lavoro) > 60:
         raise ErroreFlow(f"id del lavoro non valido: «{id_lavoro}»", "usa minuscole, cifre e trattini, al piu' 60 caratteri: per esempio pannello-pr-2", USO)
     return id_lavoro
 

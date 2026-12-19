@@ -134,7 +134,7 @@ def _fasi_notion(sub, comune, forma) -> None:
     scrive = argparse.ArgumentParser(add_help=False)
     scrive.add_argument("--a-vuoto", action="store_true", help="dice i passi e non scrive nulla")
     chi = argparse.ArgumentParser(add_help=False)
-    chi.add_argument("--agente", choices=AGENTI, help="famiglia di chi chiama (predefinito: FLOW_AGENTE, poi l'ambiente)")
+    chi.add_argument("--agente", choices=AGENTI, help="famiglia di chi chiama (predefinito: FLOW_AGENTE)")
     chi.add_argument("--sessione", help="sigla della sessione, per esempio M244 (predefinito: FLOW_SESSIONE)")
 
     v = sub.add_parser(
@@ -206,13 +206,6 @@ def _fasi_notion(sub, comune, forma) -> None:
 
 def _chi(args, ambiente) -> dict:
     agente = getattr(args, "agente", None) or ambiente.get("FLOW_AGENTE", "")
-    if not agente:
-        if ambiente.get("CLAUDECODE") or ambiente.get("CLAUDE_CONFIG_DIR"):
-            agente = "claude"
-        elif ambiente.get("CODEX_HOME"):
-            agente = "codex"
-        elif ambiente.get("PI_CODING_AGENT_DIR"):
-            agente = "pi"
     if agente and agente not in AGENTI:
         raise ErroreFlow(f"FLOW_AGENTE non valido: «{agente}»", f"valori validi: {', '.join(AGENTI)}", USO)
     return {"agente": agente, "sessione": getattr(args, "sessione", None) or ambiente.get("FLOW_SESSIONE", "")}

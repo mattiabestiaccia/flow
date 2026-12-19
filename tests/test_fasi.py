@@ -62,6 +62,20 @@ class Vibe(Base):
         self.assertEqual(len(self.finto.righe), 1)
         self.assertEqual(len(self.finto.scritture), scritture)
 
+    def test_senza_agente_dichiarato_la_colonna_resta_vuota(self):
+        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello", CLAUDECODE="1", CLAUDE_CONFIG_DIR="/x", CODEX_HOME="/y", PI_CODING_AGENT_DIR="/z")
+        self.assertEqual(self.finto.campo("pannello", "Agente"), "")
+
+    def test_id_o_repository_con_a_capo_finale_escono_due_senza_scrivere(self):
+        codice, _, _ = self.flow("vibe", "apri", "pannello\n", "--titolo", "x")
+        self.assertEqual(codice, 2)
+        self.assertEqual(self.finto.chiamate, [])
+        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.ok("aim", "registra", "pannello", "--aim", self.file("aim.md", "# Aim\n"))
+        codice, _, _ = self.flow("aim", "issue", "pannello", "--repo", REPO + "\n", "--onda", "1", "--titolo", "t", "--intento", self.file("i.md", "x"))
+        self.assertEqual(codice, 2)
+        self.assertEqual(self.gh.comandi, [])
+
     def test_a_vuoto_non_scrive(self):
         out = self.ok("vibe", "apri", "pannello", "--titolo", "Pannello", "--a-vuoto")
         self.assertIn("a vuoto", out)

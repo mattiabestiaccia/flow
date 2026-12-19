@@ -267,7 +267,7 @@ gestore = "treehouse" # oppure "git"
 ## 13. Identità di chi chiama
 
 - **[P]** Famiglia e sessione servono per i campi Agente e Sessione e per i commenti. Si leggono da `FLOW_AGENTE` e `FLOW_SESSIONE`, oppure da `--agente` e `--sessione`.
-- **[P]** Se mancano, la famiglia si riconosce dall'ambiente come fa `atelier-ai`; la sessione resta vuota e il comando lo dice.
+- **[P]** Se mancano, le colonne Agente e Sessione restano vuote: flow non deduce la famiglia da altre variabili d'ambiente.
 
 ## 14. Linguaggio e dipendenze
 
