@@ -123,7 +123,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree (se il ramo esiste già, qui o su origin, si riprende quello, sempre con un worktree del gestore); commento «presa» sulla issue; campi Sessione e Agente; fase |
 | `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; commento con l'id della corsa; fase |
 | `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
-| `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; worktree; ramo locale; ramo remoto; campo PR; fase |
+| `no-mistake` → `unito` | `implement chiudi` | verifica della prova d'unione; issue chiusa; worktree; ramo locale; ramo remoto; campi PR e Sessione; fase |
 | presa → nulla | `implement lascia` | worktree; ramo locale (solo se senza commit); commento «lasciata»; campo Sessione |
 
 - **[P]** La prova d'unione è quella della regola `pulizia-rami-uniti`: antenato di `develop`, oppure richiesta di unione che risulta unita. Senza prova `chiudi` non cancella nulla ed esce 3.
@@ -131,7 +131,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 - **[P]** Eccezione alla regola di non tornare indietro: `prendi` riporta a `implement` anche un lavoro già `unito`, perché un'onda nuova lo riapre (decisione di Mattia).
 - **[P]** La presa non invia il ramo: lo invia il gate. La presa si vede da ogni computer perché sta nel commento della issue (riga nascosta con ramo, sessione e commit di partenza) e nella riga di Notion.
 - **[P]** Una issue già presa da un'altra sessione fa uscire `prendi` con codice 4. Una presa abbandonata la scioglie Mattia.
-- **[P]** Finché un lavoro ha altre onde aperte, `chiudi` lascia la fase a `implement`; con l'ultima onda la porta a `unito`.
+- **[P]** Finché un lavoro ha altre onde aperte, `chiudi` non cambia la fase; con l'ultima onda la porta a `unito`.
 - **[P]** Una issue non si chiude da sola quando la richiesta di unione entra in `develop`: GitHub chiude con «Closes #N» solo sul ramo predefinito. Per questo la chiude `implement chiudi`.
 
 ## 6. Notion
@@ -201,7 +201,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 
 | Controllo | Che cosa trova | Rimedio che propone |
 |---|---|---|
-| Fase indietro | Riga in `aim` con un ramo e un commento «preso da» | rilanciare `implement prendi` |
+| Fase indietro | Riga in `vibe`, `aim`, `unito` o senza fase, con una presa attiva (commento «presa») | rilanciare `implement prendi` |
 | Issue orfana | Issue con etichetta `flow` senza riga di Notion che la cita | `flow aim issue` uguale, che la lega |
 | Riga senza documenti | Lavoro in `aim` o oltre senza `vibe.md` o `aim.md` | `vibe registra`, `aim registra` |
 | Unito non pulito | Richiesta di unione unita con issue aperta, ramo o worktree ancora presenti | `implement chiudi` |
