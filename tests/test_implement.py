@@ -138,6 +138,56 @@ class Prendi(ConRepository):
         self.assertEqual(self.finto.campo("pannello", "Fase"), "implement")
         self.assertEqual(len(elenco(self.clone)), 2)
 
+    def test_ripresa_dopo_che_develop_e_avanzato_non_finge_un_unione(self):
+        """Il ramo nasce a B, il commento fallisce, develop va a D: la presa deve dire B, non D."""
+        originale = self.gh.__call__
+
+        def rotto(argomenti, ingresso=None):
+            if argomenti[:2] == ["issue", "comment"]:
+                return 1, "", "HTTP 502"
+            return originale(argomenti, ingresso)
+
+        servizi = {"notion": self.finto.cliente(), "github": GitHub(rotto), "gestore": self.gestore()}
+        codice, _, _ = lancia(["implement", "prendi", RIF, "--sessione", "M1", *self.argomenti_comuni], {**AMBIENTE_GIT, "HOME": str(self.tmp)}, servizi=servizi)
+        self.assertEqual(codice, 5)
+        partenza = git(self.worktree(), "rev-parse", "HEAD")
+        self.avanza_develop()
+        self.prendi()
+        self.assertIn(f"base={partenza}", self.commenti()[-1])
+        self.assertIn("manca la prova d'unione", self.flow("implement", "chiudi", RIF, *self.argomenti_comuni, atteso=3))
+        self.assertIn(self.ramo, self.rami())
+        self.assertEqual(self.gh.issue[REPO][0]["state"], "OPEN")
+
+    def test_un_ramo_ricreato_sotto_la_presa_riscrive_la_presa(self):
+        """Presa attiva, ramo sparito ovunque: prendi lo ricrea da develop di adesso e lo scrive sulla issue."""
+        self.prendi()
+        w = self.worktree()
+        git(self.clone, "worktree", "remove", "--force", str(w))
+        git(self.clone, "branch", "-D", self.ramo)
+        self.avanza_develop()
+        self.prendi()
+        self.assertEqual(len(self.commenti()), 2)
+        self.assertIn(f"base={git(self.clone, 'rev-parse', 'origin/develop')}", self.commenti()[-1])
+        self.assertIn("manca la prova d'unione", self.flow("implement", "chiudi", RIF, *self.argomenti_comuni, atteso=3))
+        self.assertIn(self.ramo, self.rami())
+
+    def avanza_develop(self):
+        git(self.clone, "commit", "-q", "--allow-empty", "-m", "lavoro di altri in develop")
+        git(self.clone, "push", "-q", "origin", "HEAD:develop")
+
+    def test_una_sigla_che_la_presa_non_saprebbe_rileggere_si_rifiuta(self):
+        self.assertIn("sigla della sessione non valida", self.prendi(sessione="M 244", atteso=2))
+        self.assertEqual(self.rami(), ["main"])
+        self.assertEqual(self.commenti(), [])
+
+    def test_gh_autenticato_con_un_autore_non_ammesso_non_scrive(self):
+        """Un commento «presa» di un autore non ammesso verrebbe ignorato: la presa sarebbe invisibile."""
+        self.gh.utente = "gao318"
+        out = self.prendi(atteso=3)
+        self.assertIn("gao318", out)
+        self.assertEqual(self.rami(), ["main"])
+        self.assertEqual(self.commenti(), [])
+
     def test_da_un_secondo_computer_non_riparte_da_develop(self):
         """Presa attiva e ramo gia' inviato con del lavoro, ma assente in questo clone."""
         self.prendi()
@@ -255,6 +305,28 @@ class Chiudi(ConRepository):
         self.assertNotEqual(git(self.clone, "ls-remote", "origin", f"refs/heads/{self.ramo}"), "")
         self.assertEqual(self.gh.issue[REPO][0]["state"], "OPEN")
 
+    def test_un_commit_inviato_durante_la_pulizia_non_si_cancella_da_origin(self):
+        """Fra la prova e la cancellazione del ramo remoto un altro computer invia un commit."""
+        self.prendi()
+        self.lavora_e_unisci()
+        ramo, origine = self.ramo, self.origine
+
+        class Intruso(GestoreDiProva):
+            def rilascia(self, cartella, percorso):
+                altro = Path(str(origine) + "-altro")
+                subprocess.run(["git", "clone", "-q", "-b", ramo, str(origine), str(altro)], check=True, capture_output=True)
+                git(altro, "commit", "-q", "--allow-empty", "-m", "dall'altro computer")
+                git(altro, "push", "-q", "origin", ramo)
+                super().rilascia(cartella, percorso)
+
+        self.gestore = Intruso
+        self.chiudi(atteso=5)
+        nuovo_altrove = git(self.origine, "rev-parse", f"refs/heads/{self.ramo}")
+        self.assertNotEqual(nuovo_altrove, git(self.origine, "rev-parse", "develop"))
+        self.gestore = GestoreDiProva
+        self.assertIn("cancellarlo li perderebbe", self.chiudi(atteso=3))
+        self.assertEqual(git(self.origine, "rev-parse", f"refs/heads/{self.ramo}"), nuovo_altrove)
+
     def test_una_richiesta_unita_in_un_altro_ramo_non_vale(self):
         w = self.lavora_senza_unire()
         self.unita_con_squash(w, base="esperimento")
@@ -371,6 +443,22 @@ class DoctorRepo(ConRepository):
         self.assertIn(f"flow implement chiudi {RIF}", trovati[0]["rimedio"])
         self.flow("implement", "chiudi", RIF, *self.argomenti_comuni)
         self.assertEqual(self.a_meta(self.doctor()), [])
+
+    def test_commit_aggiunti_dopo_l_unione_non_rimandano_a_chiudi(self):
+        """Il rimedio di doctor deve essere uno che chiudi accetta."""
+        self.prendi()
+        w = self.worktree()
+        git(w, "commit", "-q", "--allow-empty", "-m", "lavoro")
+        git(w, "push", "-q", "origin", self.ramo)
+        self.gh.richieste[(REPO, self.ramo)] = [
+            {"number": 9, "url": f"https://github.com/{REPO}/pull/9", "state": "MERGED", "baseRefName": "develop", "headRefOid": git(w, "rev-parse", "HEAD")}
+        ]
+        git(w, "commit", "-q", "--allow-empty", "-m", "aggiunto dopo l'unione")
+        trovati = self.a_meta(self.doctor())
+        self.assertEqual(len(trovati), 1)
+        self.assertIn("dopo l'unione", trovati[0]["dettaglio"])
+        self.assertNotIn("implement chiudi", trovati[0]["rimedio"])
+        self.flow("implement", "chiudi", RIF, *self.argomenti_comuni, atteso=3)
 
     def test_trova_un_worktree_la_cui_cartella_e_sparita(self):
         self.prendi()

@@ -90,6 +90,9 @@ class GitHub:
         out = self._ok(["pr", "list", "--repo", repo, "--head", ramo, "--state", "all", "--json", "number,url,state,baseRefName,headRefOid"])
         return [{"numero": p["number"], "url": p["url"], "stato": p["state"].lower(), "base": p["baseRefName"], "testa": p.get("headRefOid", "")} for p in json.loads(out or "[]")]
 
+    def utente(self) -> str:
+        return self._ok(["api", "user", "--jq", ".login"]).strip()
+
     def issue_aperte(self, repo: str) -> list[dict]:
         out = self._ok(["issue", "list", "--repo", repo, "--label", ETICHETTA, "--state", "open", "--limit", "500", "--json", "number,url,title,body"])
         return [{"numero": i["number"], "url": i["url"], "titolo": i["title"], "legame": leggi_marca(i.get("body", ""))} for i in json.loads(out or "[]")]
@@ -104,6 +107,7 @@ def issue_di_flow(github: GitHub, repo: str, numero: int, autori: str) -> dict:
 
     Il testo della issue diventa l'intento del gate, cioe' un'istruzione per un agente:
     in un repository pubblico chiunque puo' aprire una issue, quindi l'autore si controlla.
+    Anche chi scrive da qui deve essere ammesso: la presa si legge solo dai suoi commenti.
     """
     issue = github.issue(repo, numero)
     if not issue["legame"]:
@@ -113,6 +117,13 @@ def issue_di_flow(github: GitHub, repo: str, numero: int, autori: str) -> dict:
         raise ErroreFlow(
             f"{repo}#{numero} e' stata aperta da «{issue['autore'] or 'sconosciuto'}», che non e' fra gli autori ammessi ({', '.join(ammessi)})",
             "il testo di una issue diventa istruzione per il gate: se l'autore e' fidato lo aggiunge Mattia a github.autori in config.toml",
+            PRECONDIZIONE,
+        )
+    utente = github.utente()
+    if utente.lower() not in ammessi:
+        raise ErroreFlow(
+            f"gh e' autenticato come «{utente}», che non e' fra gli autori ammessi ({', '.join(ammessi)}): i commenti di flow scritti da qui non varrebbero",
+            "autentica gh con un autore ammesso (gh auth switch), oppure lo aggiunge Mattia a github.autori in config.toml",
             PRECONDIZIONE,
         )
     return issue

@@ -120,7 +120,7 @@ def controlli_notion(notion, oggi: datetime.date | None = None) -> list[Controll
 
 def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str) -> list[Controllo]:
     """Rami, worktree e issue rimasti a meta' in un repository."""
-    from flow.implement import stato_presa  # qui per non creare un giro di importazioni
+    from flow.implement import prova_unione, stato_presa  # qui per non creare un giro di importazioni
 
     esiti: list[Controllo] = []
     wt.git(clone, "fetch", "--prune", "origin", controlla=False)
@@ -142,10 +142,11 @@ def controlli_repo(clone, repo: str, github, ramo_base: str, autori: str) -> lis
             continue  # ramo di una issue che non e' di flow: non ci riguarda
         con_ramo.add(numero)
         presa, _, _ = stato_presa(issue["commenti"], numero, autori)
-        unita = any(p["stato"] == "merged" and p["base"] == ramo_base for p in github.richieste_di_unione(repo, ramo))
-        dentro = wt.git(clone, "merge-base", "--is-ancestor", punta, f"origin/{ramo_base}", controlla=False).returncode == 0
-        con_lavoro = not presa or punta != presa["base"]
-        if unita or (dentro and con_lavoro):
+        remota = wt.git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ramo}", controlla=False).stdout.strip()
+        _, prova, non_uniti = prova_unione(clone, github, repo, ramo, ramo_base, presa["base"] if presa else "", (punta, remota))
+        if prova and non_uniti:
+            esiti.append(Controllo(f"ramo {ramo}", "a-meta", "unito, ma con commit aggiunti dopo l'unione", "porta quei commit al gate con una richiesta di unione nuova; scartarli lo decide Mattia"))
+        elif prova:
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", "unito ma non pulito: ramo ancora presente", f"flow implement chiudi {rif}"))
         elif issue["stato"] != "open":
             esiti.append(Controllo(f"ramo {ramo}", "a-meta", f"la issue #{numero} e' chiusa ma il ramo non risulta unito", "manca la prova d'unione: decide Mattia"))

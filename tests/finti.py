@@ -185,6 +185,9 @@ class GhFinto:
             issue["state"] = "CLOSED"
             issue.setdefault("commenti", []).append(opz["--comment"])
             return 0, "", ""
+        if argomenti[:2] == ["api", "user"]:
+            assert opz["--jq"] == ".login"
+            return 0, self.utente + "\n", ""
         if argomenti[:2] == ["pr", "list"]:
             return 0, json.dumps(self.richieste.get((repo, opz["--head"]), [])), ""
         if argomenti[:2] == ["issue", "create"]:

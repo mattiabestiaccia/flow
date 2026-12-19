@@ -20,6 +20,7 @@ from flow.errori import CONFLITTO, PRECONDIZIONE, USO, ErroreFlow
 from flow.fasi import Passi, _esiste, _esito, oggi
 
 _RIF = re.compile(r"^([A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+)#(\d+)$")
+_SIGLA = re.compile(r"^[A-Za-z0-9._-]+$")
 _PRESA = re.compile(r"<!--\s*flow\s+(presa|lasciata|chiusa)(?:\s+ramo=(\S+))?(?:\s+sessione=(\S+))?(?:\s+base=([0-9a-f]+))?\s*-->")
 OWNER_CON_PULIZIA_REMOTA = ("mattiabestiaccia", "gao318")  # regola pulizia-rami-uniti del corredo
 
@@ -96,18 +97,35 @@ def _punta(cartella, riferimento: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def _base(cartella, ramo_base: str) -> str:
+def _base(cartella, ramo_base: str) -> None:
     wt.git(cartella, "fetch", "--prune", "origin")
-    base = _punta(cartella, f"origin/{ramo_base}")
-    if not base:
+    if not _punta(cartella, f"origin/{ramo_base}"):
         raise ErroreFlow(f"il repository non ha il ramo origin/{ramo_base}", f"i rami di lavoro si staccano da {ramo_base}: crealo da main, poi rilancia", PRECONDIZIONE)
-    return base
+
+
+def prova_unione(clone, github, repo: str, ramo: str, ramo_base: str, base: str, punte) -> tuple[list[dict], bool, list[str]]:
+    """Prova d'unione (regola pulizia-rami-uniti): le richieste unite, se c'e' la prova, e le punte non unite.
+
+    Vale una richiesta di unione unita nel ramo base, oppure un ramo che e' andato oltre il
+    commit di partenza (`base`) ed e' dentro il ramo base: un ramo senza commit e' «dentro»
+    per forza, e da solo non prova nulla. La prova vale per i commit uniti, non per quelli
+    aggiunti dopo: ogni punta del ramo si controlla da se'.
+    """
+    unite = [p for p in github.richieste_di_unione(repo, ramo) if p["stato"] == "merged" and p["base"] == ramo_base]
+
+    def unito(commit: str) -> bool:
+        return _dentro(clone, commit, f"origin/{ramo_base}") or any(commit == p["testa"] or _dentro(clone, commit, p["testa"]) for p in unite)
+
+    prova = bool(unite) or any(c and c != base and _dentro(clone, c, f"origin/{ramo_base}") for c in punte)
+    return unite, prova, [c for c in punte if c and not unito(c)]
 
 
 def prendi(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str, autori: str, cartella: str | None = None, a_vuoto: bool = False):
     repo, numero = analizza(riferimento)
     if not chi.get("sessione"):
         raise ErroreFlow("manca la sigla della sessione: serve per sapere chi tiene il lavoro", "aggiungi --sessione <sigla>, oppure imposta FLOW_SESSIONE", USO)
+    if not _SIGLA.match(chi["sessione"]):
+        raise ErroreFlow(f"sigla della sessione non valida: «{chi['sessione']}»", "usa solo lettere, cifre, punto, trattino e trattino basso, per esempio M244", USO)
     clone = trova_cartella(repo, cartella)
     issue = gh.issue_di_flow(github, repo, numero, autori)
     if issue["stato"] != "open":
@@ -121,9 +139,10 @@ def prendi(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str,
         )
     lavoro = _esiste(notion, issue["legame"][0])
     ramo = presa["ramo"] if attiva else nome_ramo(numero, issue["titolo"])
-    base = _base(clone, ramo_base)
+    _base(clone, ramo_base)
 
     passi = Passi(a_vuoto)
+    creato = False
     esistente = wt.del_ramo(clone, ramo)
     if esistente:
         percorso = Path(esistente["percorso"])
@@ -139,13 +158,20 @@ def prendi(notion, github, gestore, riferimento: str, chi: dict, ramo_base: str,
         raise ErroreFlow(f"il ramo {ramo} esiste gia' ma non ha un worktree", f"aprilo a mano: git -C {clone} worktree add <cartella> {ramo}; poi rilancia", PRECONDIZIONE)
     else:
         percorso = passi.scrive(f"ramo {ramo} da origin/{ramo_base}, worktree dal gestore {gestore.nome}", lambda: gestore.prendi(clone, ramo, f"origin/{ramo_base}", chi["sessione"]))
+        creato = True
 
-    if attiva:
+    if attiva and not creato:
         passi.gia("commento «presa» sulla issue")
     else:
         chi_e = f"{chi.get('agente') or 'un agente'}, sessione {chi['sessione']}"
-        testo = f"Presa in carico da {chi_e}. Ramo `{ramo}`, staccato da `{ramo_base}`.\n\n<!-- flow presa ramo={ramo} sessione={chi['sessione']} base={base} -->"
-        passi.scrive("commento «presa» sulla issue", lambda: github.commenta(repo, numero, testo))
+
+        def commenta():
+            # La base e' il punto da cui il ramo e' partito davvero, non il develop di adesso.
+            partenza = wt.git(clone, "merge-base", f"refs/heads/{ramo}", f"origin/{ramo_base}").stdout.strip()
+            testo = f"Presa in carico da {chi_e}. Ramo `{ramo}`, staccato da `{ramo_base}`.\n\n<!-- flow presa ramo={ramo} sessione={chi['sessione']} base={partenza} -->"
+            github.commenta(repo, numero, testo)
+
+        passi.scrive("commento «presa» sulla issue", commenta)
 
     campi = {}
     if lavoro.sessione != chi["sessione"]:
@@ -189,25 +215,16 @@ def chiudi(notion, github, gestore, riferimento: str, ramo_base: str, autori: st
     ramo = presa["ramo"]
     lavoro = _esiste(notion, issue["legame"][0])
 
-    # Prova d'unione (regola pulizia-rami-uniti). Vale una richiesta di unione unita nel ramo base,
-    # oppure un ramo che e' andato oltre il commit di partenza ed e' dentro il ramo base.
-    # Un ramo senza commit e' «dentro» per forza: da solo non prova nulla.
-    unite = [p for p in github.richieste_di_unione(repo, ramo) if p["stato"] == "merged" and p["base"] == ramo_base]
     punta, remota = _punta(clone, f"refs/heads/{ramo}"), _punta_remota(clone, ramo)
-
-    def unito(commit: str) -> bool:
-        return _dentro(clone, commit, f"origin/{ramo_base}") or any(commit == p["testa"] or _dentro(clone, commit, p["testa"]) for p in unite)
-
-    con_lavoro_unito = any(c and c != presa["base"] and _dentro(clone, c, f"origin/{ramo_base}") for c in (punta, remota))
-    if not (unite or con_lavoro_unito or evento == "chiusa"):
+    unite, prova, non_uniti = prova_unione(clone, github, repo, ramo, ramo_base, presa["base"], (punta, remota))
+    if not (prova or evento == "chiusa"):
         raise ErroreFlow(
             f"manca la prova d'unione del ramo {ramo}: nessuna richiesta di unione unita in {ramo_base}, e il ramo non e' dentro origin/{ramo_base}",
             f"se sul ramo non c'e' lavoro: flow implement lascia {riferimento}; altrimenti il ramo passa dal gate, e l'unione segue le regole",
             PRECONDIZIONE,
         )
-    # La prova vale per i commit uniti, non per quelli aggiunti dopo: ogni copia del ramo si controlla da se'.
     for dove, commit in (("locale", punta), ("su origin", remota)):
-        if commit and not unito(commit):
+        if commit in non_uniti:
             raise ErroreFlow(
                 f"il ramo {ramo} {dove} ha commit che non risultano uniti in {ramo_base}: cancellarlo li perderebbe",
                 "porta quei commit al gate con una richiesta di unione nuova; scartarli lo decide Mattia",
@@ -236,7 +253,7 @@ def chiudi(notion, github, gestore, riferimento: str, ramo_base: str, autori: st
 
     remoto = bool(remota)
     if remoto and repo.split("/")[0] in OWNER_CON_PULIZIA_REMOTA:
-        passi.scrive(f"ramo remoto origin/{ramo} cancellato", lambda: wt.git(clone, "push", "origin", "--delete", ramo))
+        passi.scrive(f"ramo remoto origin/{ramo} cancellato", lambda: wt.git(clone, "push", f"--force-with-lease=refs/heads/{ramo}:{remota}", "origin", "--delete", ramo))
     elif remoto:
         passi.voci.append({"passo": f"ramo remoto origin/{ramo}: non e' un repository di Mattia, resta dov'e'", "esito": "saltato"})
     else:
