@@ -139,7 +139,8 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 - **[M]** Notion è il luogo di `vibe` e `aim`. L'accesso degli agenti è autonomo e coerente, senza interpellare Mattia.
 - **[M]** Fatto verificato (Context7 `/websites/developers_notion_guides`): un collegamento interno vede solo le pagine condivise con lui e le loro figlie. Una pagina si scarica con `GET /v1/pages/{id}/markdown`.
 - **[P]** Una sola pagina madre, «Lavori», condivisa con il collegamento. Tutto ciò che la CLI scrive sta lì sotto: così l'accesso è limitato senza dover aprire tutto il Notion.
-- **[P]** La CLI parla con l'API di Notion direttamente, con il token letto dall'ambiente. Così funziona uguale in ogni famiglia di agenti; il connettore di Claude resta un comodo, non la strada.
+- **[P]** La CLI parla direttamente con l'API di Notion per ogni famiglia di agenti. Il connettore di Claude resta facoltativo.
+  Per il token, vedi la [sezione 12](#12-configurazione).
 
 ### Struttura
 
@@ -251,13 +252,14 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 ## 12. Configurazione
 
 - **[P]** File: `~/.config/flow/config.toml`. Contiene solo dati non segreti. Il percorso si risolve in quest'ordine: la variabile `FLOW_CONFIG`, se c'è; poi `$XDG_CONFIG_HOME/flow/config.toml`, se `XDG_CONFIG_HOME` c'è; infine `~/.config/flow/config.toml`. `flow config mostra` stampa il percorso scelto.
-- **[P]** Il token di Notion si legge **solo** dalla variabile d'ambiente `FLOW_NOTION_TOKEN`. La CLI non lo scrive, non lo stampa e non lo mette in nessun file.
+- **[M]** Il file cifrato per il token è facoltativo (Mattia, 19 dicembre 2026, M244-S31). Configurazione e diagnostica sono nella [guida al token di Notion](notion-token.md#dal-file-dei-segreti).
 - **[P]** Ogni valore del file si può sostituire con una variabile `FLOW_…`. `flow config mostra` dice da dove viene ogni valore.
 
 ```toml
 [notion]
 pagina_madre = ""     # id della pagina «Lavori»
 tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due chiamate
+token_sops = ""       # vedi la guida al token di Notion
 
 [github]
 owner = "mattiabestiaccia"
@@ -272,7 +274,7 @@ autori = "mattiabestiaccia"   # chi può aver aperto una issue-intento, separati
 
 ## 14. Linguaggio e dipendenze
 
-- **[P]** Python, sola libreria standard: nessuna installazione, nessun lockfile. Serve Python 3.11 o più recente (`tomllib`).
+- **[P]** Python, sola libreria standard. Serve Python 3.11 o più recente (`tomllib`). Per il requisito del file cifrato, vedi la [guida al token di Notion](notion-token.md#dal-file-dei-segreti).
 - **[P]** Prove con `unittest`. Notion, GitHub e worktree hanno ciascuno una realizzazione finta per le prove.
 - Segue la skill `agents-tools`: `--help` esce 0, opzioni sconosciute escono 2, errori con causa e rimedio, liste «N di M», niente interazione, modifiche ripetibili.
 
